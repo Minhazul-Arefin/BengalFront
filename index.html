@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BengalFront</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <span class="flag" aria-hidden="true"></span>
+      <div>
+        <h1>Bengal<span>Front</span></h1>
+        <p class="tagline">Conquer the delta, village by village</p>
+      </div>
+    </div>
+    <div class="hud" aria-live="polite">
+      <span class="pill" id="day">Day 1</span>
+      <span class="pill subtle" id="diffpill">Normal</span>
+      <span class="pill state" id="state">Deploying</span>
+      <button id="pause2" class="hudpause" title="Pause (Space)">❚❚ Pause</button>
+    </div>
+    <div class="top-actions">
+      <button id="sound" class="icon quiet" aria-label="Toggle sound" title="Sound (M)">♪</button>
+      <button id="help" class="icon quiet" aria-label="How to play" title="How to play (H)">?</button>
+      <button id="reset" class="quiet"><span aria-hidden="true">↻</span> New game</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="theater" id="theater" aria-label="Battlefield">
+      <canvas id="map" aria-label="Interactive Bangladesh village map"></canvas>
+      <div class="map-heading"><span id="mapkicker">CAMPAIGN MAP</span><h2 id="mapname">Bangladesh</h2></div>
+
+      <div class="map-tools">
+        <div class="compass" aria-hidden="true"><b>N</b><i></i></div>
+        <div class="zoom" role="group" aria-label="Map zoom">
+          <button id="zin" aria-label="Zoom in" title="Zoom in (+)">+</button>
+          <span id="zlevel">1.0×</span>
+          <button id="zout" aria-label="Zoom out" title="Zoom out (−)">−</button>
+          <button id="zfit" aria-label="Reset view" title="Reset view (0)">⤢</button>
+        </div>
+      </div>
+
+      <div class="map-key">
+        <span><i class="k-neutral"></i>Neutral</span>
+        <span><i class="k-you"></i>You</span>
+        <span><i class="k-rival"></i>Rivals</span>
+        <span><i class="k-city"></i>City</span>
+        <span><i class="k-fort"></i>Building</span>
+        <span><i class="k-front"></i>Front line</span>
+        <span><i class="k-river"></i>River</span>
+        <span><i class="k-ferry"></i>Ferry</span>
+      </div>
+
+      <div class="playback">
+        <button id="pause" title="Pause (Space)">❚❚ Pause</button>
+        <button id="speed" title="Speed (S)">1×</button>
+      </div>
+
+      <div id="tip" class="tip" hidden></div>
+      <div id="banner" class="banner" aria-live="assertive"></div>
+
+      <div class="overlay" id="intro">
+        <div class="card">
+          <span class="kicker">A war for the delta</span>
+          <h2>Bengal<span>Front</span></h2>
+          <ol class="howto">
+            <li><span><b>Plant your banner.</b> Click any village to start. Six rivals spawn elsewhere.</span></li>
+            <li><span><b>Push the front.</b> Click neutral land or a rival next to you and Attack. Your troops sweep across village after village until they run out.</span></li>
+            <li><span><b>Secure districts.</b> Take every village in a district to build a City, Airport, Port, Defense or Missile silo there, then train air, naval and missile forces.</span></li>
+            <li><span><b>Hold 75%</b> of the map, or wipe out every rival, to win.</span></li>
+          </ol>
+          <div class="mapwrap" id="mapwrap">
+            <div class="maphead"><span>Map</span><small id="mapinfo"></small></div>
+            <div class="maps" id="maps"></div>
+          </div>
+          <div class="diff" id="diffwrap">
+            <span>Difficulty</span>
+            <div class="seg" id="diff">
+              <button data-d="easy">Easy</button>
+              <button data-d="normal">Normal</button>
+              <button data-d="hard">Hard</button>
+            </div>
+          </div>
+          <button id="go" class="primary big">Choose your start →</button>
+          <p class="keys">
+            <span><kbd>Space</kbd> pause</span><span><kbd>D</kbd> / double-click conquer district</span><span><kbd>C</kbd> push toward click</span>
+            <span><kbd>L</kbd> landing</span><span><kbd>A</kbd> airstrike</span><span><kbd>R</kbd> missile</span><span><kbd>1–4</kbd> strength</span>
+            <span><kbd>Scroll</kbd> / <kbd>+ −</kbd> zoom</span><span><kbd>Drag</kbd> pan</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="overlay" id="end" hidden>
+        <div class="card">
+          <span class="kicker" id="endkick">Campaign over</span>
+          <h2 id="endtitle">Victory</h2>
+          <p id="endsub" class="endsub"></p>
+          <dl class="endstats" id="endstats"></dl>
+          <p id="best" class="best"></p>
+          <div class="actions">
+            <button id="conquer" class="primary" hidden>Conquer all →</button>
+            <button id="again">Play again</button>
+            <button id="view">View map</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside aria-label="Campaign controls">
+      <section class="panel campaign">
+        <div class="section-title"><h2>Your campaign</h2><span class="goal" id="goal">Goal 75%</span></div>
+        <div class="territory">
+          <strong><span id="land">0</span><small id="total">/ 175</small></strong>
+          <span class="share" id="share">0%</span>
+        </div>
+        <div class="meter" aria-hidden="true"><i id="bar"></i><b class="goalmark" id="goalmark"></b></div>
+        <dl class="stats">
+          <div class="stat"><dt>Troops</dt><dd id="troops">0</dd><small id="troopinfo">—</small><span class="mini"><i id="troopbar"></i></span></div>
+          <div class="stat gold"><dt>Gold</dt><dd id="gold">0</dd><small id="goldinfo">—</small></div>
+          <div class="stat"><dt>Cities</dt><dd id="cities">0</dd><small>+10% each</small></div>
+          <div class="stat"><dt>Districts</dt><dd id="forts">0</dd><small>secured</small></div>
+        </dl>
+      </section>
+
+      <nav class="sidetabs" id="sidetabs" role="tablist" aria-label="Sidebar">
+        <button data-t="orders" role="tab">Orders<i id="badge-orders"></i></button>
+        <button data-t="forces" role="tab">Forces<i id="badge-forces"></i></button>
+        <button data-t="districts" role="tab">Districts</button>
+        <button data-t="ranks" role="tab">Ranks</button>
+        <button data-t="log" role="tab">Log<i id="badge-log"></i></button>
+      </nav>
+
+      <section class="panel orders" data-tab="orders">
+        <div class="section-title"><h2>Village orders</h2><span>Esc to clear</span></div>
+        <div class="vcard" id="vcard">
+          <div class="vc-head"><i class="chip" id="vchip"></i><b id="vname">No village selected</b></div>
+          <div class="vc-tags" id="vtags"></div>
+          <p id="vmeta">Click any village on the map.</p>
+        </div>
+        <label for="power">Troops per attack <b id="percent">30%</b></label>
+        <input id="power" type="range" min="10" max="90" value="30">
+        <div class="presets">
+          <button data-p="25">25%</button><button data-p="50">50%</button><button data-p="75">75%</button><button data-p="90">Max</button>
+        </div>
+        <p id="commit" class="commit">—</p>
+        <div id="fronts" class="fronts"></div>
+        <div class="actions grid">
+          <button id="conquerd" class="primary wide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4M4 4h12l-2 4 2 4H4" /></svg>
+            <span id="conqlabel">Conquer district</span><small id="conqinfo">Select a district next to you</small><kbd>D</kbd>
+          </button>
+          <button id="attack" class="wide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 14 10M14 10l2-6 4 4-6 2M4 4l6 6M20 20l-6-6" /></svg>
+            <span id="attacklabel">Attack</span><small id="attackinfo">Select land next to you</small><kbd>C</kbd>
+          </button>
+          <button id="landing" class="navy">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v15M8 7h8M5 13a7 7 0 0 0 14 0M3 13h4M17 13h4" /></svg>
+            <span>Naval landing</span><small id="landinfo">Needs a gunboat</small><kbd>L</kbd>
+          </button>
+          <button id="airstrike" class="air">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.5 7L21 13v2l-7.5-2-.8 5 2.8 2v1.5L12 20l-3.5 1.5V20l2.8-2-.8-5L3 15v-2l7.5-4z" /></svg>
+            <span>Airstrike</span><small id="airinfo">Needs a bomber</small><kbd>A</kbd>
+          </button>
+          <button id="missile" class="missile wide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 3 4 7 4 11l-4 4-4-4c0-4 1-8 4-11zM8 13l-3 3v3l3-2M16 13l3 3v3l-3-2M12 17v5" /></svg>
+            <span>Missile strike</span><small id="missileinfo">Train a missile</small><kbd>R</kbd>
+          </button>
+        </div>
+        <div class="dcard" id="dcard" hidden>
+          <div class="dc-head"><b id="dname">District</b><span id="dshare"></span></div>
+          <div class="dmeter"><i id="dbar"></i></div>
+          <p id="dmeta"></p>
+          <div class="builds" id="builds"></div>
+          <p class="dhint" id="dhint"></p>
+        </div>
+        <p id="status" role="status"></p>
+      </section>
+
+      <section class="panel districts" data-tab="districts">
+        <div class="section-title"><h2>Districts</h2><span id="dcount"></span></div>
+        <p class="dnote">Hold every village in a district to build a city, airport, port, defense or missile silo there. Click a row to jump to it.</p>
+        <div id="dlist" class="dlist"></div>
+      </section>
+
+      <section class="panel forces" data-tab="forces">
+        <div class="section-title"><h2>Armed forces</h2><span id="forcesum"></span></div>
+        <div class="tabs" id="tabs" role="tablist"></div>
+        <div id="units"></div>
+        <div class="queue" id="queue"></div>
+      </section>
+
+      <section class="panel standings" data-tab="ranks">
+        <div class="section-title"><h2>Leaderboard</h2><span>Villages</span></div>
+        <canvas id="spark" aria-label="Territory held over time"></canvas>
+        <div id="ranks"></div>
+      </section>
+
+      <section class="panel feed" data-tab="log">
+        <div class="section-title"><h2>War dispatches</h2><span id="logcount"></span></div>
+        <ol id="log"></ol>
+        <footer>Map outline from Natural Earth via CountryInfo. Division borders are approximate; village plots are generated for gameplay.</footer>
+      </section>
+    </aside>
+  </main>
+  <script src="geo.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
