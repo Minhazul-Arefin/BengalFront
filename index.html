@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header class="masthead">
@@ -57,6 +57,7 @@
         <span><i class="k-ferry"></i>Ferry</span>
       </div>
 
+      <canvas id="minimap" class="minimap" aria-label="Minimap: click to move the view"></canvas>
       <div class="playback">
         <button id="pause" title="Pause (Space)">❚❚ Pause</button>
         <button id="speed" title="Speed (S)">1×</button>
@@ -87,6 +88,7 @@
               <button data-d="hard">Hard</button>
             </div>
           </div>
+          <button id="continue" class="big cont" hidden>Continue campaign</button>
           <button id="go" class="primary big">Choose your start →</button>
           <p class="keys">
             <span><kbd>Space</kbd> pause</span><span><kbd>D</kbd> / double-click conquer district</span><span><kbd>C</kbd> push toward click</span>
@@ -176,6 +178,7 @@
           <div class="dc-head"><b id="dname">District</b><span id="dshare"></span></div>
           <div class="dmeter"><i id="dbar"></i></div>
           <p id="dmeta"></p>
+          <div class="dres" id="dres"></div>
           <div class="builds" id="builds"></div>
           <p class="dhint" id="dhint"></p>
         </div>
@@ -204,11 +207,11 @@
       <section class="panel feed" data-tab="log">
         <div class="section-title"><h2>War dispatches</h2><span id="logcount"></span></div>
         <ol id="log"></ol>
-        <footer>Map outline from Natural Earth via CountryInfo. Division borders are approximate; village plots are generated for gameplay.</footer>
+        <footer>Borders: geoBoundaries (CC BY 4.0). Rivers: © OpenStreetMap contributors (ODbL). Village plots are generated for gameplay.</footer>
       </section>
     </aside>
   </main>
-  <script src="geo.js"></script>
-  <script src="game.js"></script>
+  <script src="geo.js?v=10"></script>
+  <script src="game.js?v=10"></script>
 </body>
 </html>

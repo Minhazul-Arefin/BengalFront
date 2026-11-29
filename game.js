@@ -29,9 +29,9 @@ const ownRGB = colors.map(c => [shadeRGB(c, 0), shadeRGB(c, -.1), shadeRGB(c, .0
 const frontRGB = colors.map((c, i) => i ? shadeRGB(c, .55) : [225, 255, 242]);
 
 const DIFFS = {
-  easy:   {label: 'Easy',   cd: [7, 6], ratio: .35, cityP: .03, fortP: 0,   boost: .85, start: 220},
-  normal: {label: 'Normal', cd: [4, 5], ratio: .45, cityP: .06, fortP: .04, boost: 1,   start: 180},
-  hard:   {label: 'Hard',   cd: [2, 4], ratio: .55, cityP: .1,  fortP: .1,  boost: 1.2, start: 160},
+  easy:   {label: 'Easy',   cd: [7, 6], ratio: .35, cityP: .03, fortP: 0,   boost: .85, start: 220, milP: .05, actP: .02, pboost: 1.25, grace: 15, gang: 2},
+  normal: {label: 'Normal', cd: [4, 5], ratio: .45, cityP: .06, fortP: .04, boost: 1,   start: 180, milP: .15, actP: .06, pboost: 1.1, grace: 10, gang: 2},
+  hard:   {label: 'Hard',   cd: [2, 4], ratio: .55, cityP: .1,  fortP: .1,  boost: 1.2, start: 160, milP: .3,  actP: .12, pboost: 1,   grace: 5,  gang: 6},
 };
 
 const BRANCHES = [['army', 'Army'], ['navy', 'Navy'], ['air', 'Air'], ['missile', 'Missiles']];
@@ -64,6 +64,29 @@ const BUILDINGS = {
   defense:  {name: 'Defense', cost: 80, glyph: '◆', desc: '+25 troops per village to attack here; +25% missile intercept; houses anti-missiles'},
   silo:     {name: 'Missile base', cost: 200, glyph: '▲', desc: 'Builds and stores missiles'},
 };
+// What each district is known for. Whoever holds more than half of a district gets its bonus.
+const RESOURCES = {
+  garments: {icon: '🏭', name: 'Garment industry', gold: 4},
+  port:     {icon: '🚢', name: 'Seaport trade', gold: 3},
+  gas:      {icon: '🔥', name: 'Gas field', gold: 3, growth: .05},
+  tea:      {icon: '🍃', name: 'Tea gardens', gold: 2},
+  jute:     {icon: '🌿', name: 'Jute', gold: 2},
+  rice:     {icon: '🌾', name: 'Rice bowl', growth: .06},
+  fish:     {icon: '🐟', name: 'Hilsa fishing', gold: 2},
+  mango:    {icon: '🥭', name: 'Mango orchards', gold: 2},
+  tourism:  {icon: '🏖', name: 'Tourism', gold: 2},
+};
+const DIST_RES = {
+  Dhaka: ['garments'], Gazipur: ['garments'], Narayanganj: ['garments'], Chattogram: ['garments', 'port'],
+  Khulna: ['port', 'fish'], Bagerhat: ['port'], Patuakhali: ['port', 'fish'], "Cox's Bazar": ['tourism', 'fish'],
+  Sylhet: ['gas', 'tea'], Habiganj: ['gas', 'tea'], Brahmanbaria: ['gas'], Bhola: ['gas', 'fish'], Moulvibazar: ['tea'],
+  Faridpur: ['jute'], Rajbari: ['jute'], Tangail: ['jute'], Jamalpur: ['jute'], Kishoreganj: ['jute'], Madaripur: ['jute'],
+  Dinajpur: ['rice'], Naogaon: ['rice'], Rangpur: ['rice'], Bogura: ['rice'], Mymensingh: ['rice'], Netrokona: ['rice'],
+  Sunamganj: ['rice'], Thakurgaon: ['rice'], Sherpur: ['rice'],
+  Barishal: ['fish'], Barguna: ['fish'], Satkhira: ['fish'], Chandpur: ['fish'],
+  Rajshahi: ['mango'], Chapainawabganj: ['mango'], Bandarban: ['tourism'], Rangamati: ['tourism'],
+};
+
 // Which base each unit needs, and how many of that unit one base supports.
 const NEEDS = {tank: 'barracks', fighter: 'airport', bomber: 'airport', gunboat: 'port', frigate: 'port', missile: 'silo', launcher: 'defense'};
 const PER_BASE = {tank: 6, fighter: 4, bomber: 3, gunboat: 5, frigate: 3, missile: 4, launcher: 4};
@@ -355,7 +378,7 @@ function generateVillages() {
   buildBleed();
 
   // Static district info: village count, area, centre village, waterside.
-  dinfo = mapDistricts.map(d => ({name: d.name, div: d.div, total: 0, km2: 0, sx: 0, sy: 0, waterside: false, center: null, path: null}));
+  dinfo = mapDistricts.map(d => ({name: d.name, div: d.div, res: DIST_RES[d.name] || [], total: 0, km2: 0, sx: 0, sy: 0, waterside: false, center: null, path: null}));
 
   const counts = new Map();
   for (const v of villages) {
@@ -594,7 +617,7 @@ function reset() {
   for (const v of villages) { v.owner = -1; v.shaken = 0; }
   difficulty = DIFFS[store.diff] ? store.diff : 'normal';
   const d = DIFFS[difficulty];
-  factions = names.map((_, i) => ({troops: i ? 180 : d.start, gold: 100, cooldown: 0}));
+  factions = names.map((_, i) => ({troops: i ? 180 : d.start, gold: 100, cooldown: 0, units: {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}, navalCd: 0, airCd: 0}));
   owned = names.map(() => 0);
   dbuild = dinfo.map(() => ({}));
   distOwn = new Int32Array(dinfo.length * names.length);
@@ -607,6 +630,7 @@ function reset() {
   stats = {captured: 0, lost: 0, peak: 0, built: 0, forts: 0, repelled: 0, strikes: 0, landings: 0};
   mil = {units: Object.fromEntries(Object.keys(UNITS).map(k => [k, 0])), queue: Object.fromEntries(BRANCHES.map(([b]) => [b, []])), airCd: 0, navalCd: 0, missileCd: 0};
   conquerAll = false;
+  world = {};
   history = [];
   eliminated = new Set();
   effects.length = 0;
@@ -707,8 +731,20 @@ function take(v, owner, quiet) {
   if (prev === 0) stats.lost++;
 }
 
+function controller(k) {
+  const N = names.length;
+  for (let o = 0; o < N; o++) if (distOwn[k * N + o] * 2 > dinfo[k].total) return o;
+  return -1;
+}
+
 function standings() {
-  const counts = names.map((_, o) => ({villages: owned[o], cities: 0, defenses: 0, districts: 0}));
+  const counts = names.map((_, o) => ({villages: owned[o], cities: 0, defenses: 0, districts: 0, resGold: 0, resGrowth: 0}));
+  for (const [k, di] of dinfo.entries()) {
+    if (!di.res.length) continue;
+    const o = controller(k);
+    if (o < 0) continue;
+    for (const r of di.res) { counts[o].resGold += RESOURCES[r].gold || 0; counts[o].resGrowth += RESOURCES[r].growth || 0; }
+  }
   for (const [k, b] of dbuild.entries()) {
     if (b.city >= 0) counts[b.city].cities++;
     if (b.defense >= 0) counts[b.defense].defenses++;
@@ -719,8 +755,8 @@ function standings() {
 
 const cityBoost = c => 1 + .1 * Math.min(10, c.cities);
 const troopCap = c => (180 + c.villages * 8) * cityBoost(c);
-const regen = c => (2 + c.villages / 7) * cityBoost(c);
-const income = c => 1 + Math.floor(Math.sqrt(c.villages) / 2);
+const regen = c => (2 + c.villages / 7) * (cityBoost(c) + (c.resGrowth || 0));
+const income = c => 1 + Math.floor(Math.sqrt(c.villages) / 2) + (c.resGold || 0);
 
 const tankDiscount = () => Math.min(.4, mil.units.tank * .08);
 const landingMult = () => Math.max(1, 1.3 - .06 * mil.units.gunboat);
@@ -739,9 +775,11 @@ function captureCost(v, attacker = 0, mode = 'land') {
     if (b.defense === v.owner) cost += 25;
     if (b.city === v.owner) cost += 10;
     if (v.owner === 0 && attacker > 0 && v.waterside) cost += Math.min(5, mil.units.frigate) * 8;
+    else if (v.owner > 0 && attacker !== v.owner && v.waterside) cost += Math.min(5, factions[v.owner].units?.frigate || 0) * 8;
   }
   if (v.shaken > ticks) cost = Math.ceil(cost / 2);
   if (attacker === 0) cost = Math.ceil(cost * (mode === 'naval' ? landingMult() : 1 - tankDiscount()));
+  else if (attacker > 0) cost = Math.ceil(cost * (mode === 'naval' ? 1.3 : 1 - Math.min(.4, (factions[attacker].units?.tank || 0) * .08)));
   return cost;
 }
 
@@ -760,12 +798,16 @@ function districtEstimate(k, attacker = 0) {
 
 // Attack `target` (owner id, -1 = neutral). With a focus point the front drives toward it, nearest villages first.
 function launchAttack(attacker, target, troops, from = null, paid = false, focus = null, district = null) {
-  if (troops < 1) return null;
+  if (troops < 1 || (target !== null && atPeace(attacker, target))) return null;
   if (!paid) factions[attacker].troops -= troops;
   if (attacker > 0 && target === 0 && Math.random() < repelChance()) {
     troops = Math.floor(troops / 2);
     stats.repelled++;
     log('Your fighters intercepted ' + names[attacker] + '’s attack, halving it.', 0);
+  }
+  if (attacker === 0 && target > 0 && Math.random() < Math.min(.6, (factions[target].units?.fighter || 0) * .12)) {
+    troops = Math.floor(troops / 2);
+    log(names[target] + '’s fighters intercepted your attack, halving it.', target, false, true);
   }
   let a = attacks.find(x => x.attacker === attacker && (district !== null ? x.district === district : x.district == null && x.target === target));
   const isNew = !a;
@@ -791,7 +833,7 @@ function launchAttack(attacker, target, troops, from = null, paid = false, focus
   return a;
 }
 
-const wants = (a, v) => a.district != null ? v.district === a.district && v.owner !== a.attacker : v.owner === a.target;
+const wants = (a, v) => !atPeace(a.attacker, v.owner) && (a.district != null ? v.district === a.district && v.owner !== a.attacker : v.owner === a.target);
 
 function prio(a, v) {
   if (!a.focus) return a.order++;
@@ -880,22 +922,14 @@ function aiTurn(o, d) {
     }
   }
   if (!any) return;
-  // Build in districts this faction fully holds.
-  const mine = dinfo.map((_, k) => k).filter(k => secured(k, o));
-  if (mine.length) {
-    const k = pick(mine);
-    if (f.gold >= BUILDINGS.city.cost && dbuild[k].city === undefined && Math.random() < d.cityP * 3) {
-      dbuild[k].city = o; f.gold -= BUILDINGS.city.cost; dirty = true;
-      log(names[o] + ' built a city in ' + dinfo[k].name + '.', o);
-    } else if (f.gold >= BUILDINGS.defense.cost && dbuild[k].defense === undefined && Math.random() < d.fortP * 3) {
-      dbuild[k].defense = o; f.gold -= BUILDINGS.defense.cost; dirty = true;
-    }
-  }
-  const missileP = {easy: 0, normal: .03, hard: .07}[difficulty];
-  if (f.gold >= 150 && ticks > 20 * TICKS_PER_DAY && owned[0] > 50 && Math.random() < missileP) aiMissile(o);
+  aiBuild(o, d);
+  aiTrain(o, d);
+  if (ticks > 20 * TICKS_PER_DAY && aiMilitary(o, d)) return;
   if (attacks.some(a => a.attacker === o) && Math.random() < .6) return;
   let target = null;
-  const enemies = [...border.keys()].filter(k => k >= 0);
+  const onPlayer = attacks.filter(a => a.target === 0 && a.attacker !== o).length;
+  const sparePlayer = ticks < d.grace * TICKS_PER_DAY || onPlayer >= d.gang;
+  const enemies = [...border.keys()].filter(k => k >= 0 && !atPeace(o, k) && !(k === 0 && sparePlayer));
   if (border.has(-1) && (Math.random() < .8 || !enemies.length)) target = -1;
   else if (enemies.length) {
     if (difficulty === 'hard' && enemies.includes(0) && Math.random() < .35) target = 0;
@@ -917,7 +951,7 @@ function step() {
       const c = counts[o];
       if (!c.villages) return;
       const cap = troopCap(c);
-      const gain = o ? regen(c) * d.boost : regen(c);
+      const gain = regen(c) * (o ? d.boost : d.pboost);
       if (faction.troops < cap) faction.troops = Math.min(cap, faction.troops + gain);
       faction.gold += income(c);
       if (!o || faction.cooldown-- > 0) return;
@@ -926,6 +960,7 @@ function step() {
     });
     for (const a of [...attacks]) advance(a);
     trainTick();
+    weatherTick();
     checkEliminations();
     if (ticks % 5 === 0) recordHistory();
     checkOutcome();
@@ -942,9 +977,9 @@ function recordHistory() {
 const ratio = () => Number($('power').value) / 100;
 const active = () => started && !paused && !over;
 const committedTroops = () => Math.floor(factions[0].troops * ratio());
-const canAttack = v => active() && !!v && v.owner !== 0 && playerBorders.has(v.owner);
-const canLanding = v => active() && !!v && v.owner !== 0 && v.waterside && mil.units.gunboat > 0 && mil.navalCd <= 0 && playerHasPort;
-const canAirstrike = v => active() && !!v && v.owner > 0 && mil.units.bomber > 0 && mil.airCd <= 0;
+const canAttack = v => active() && !!v && v.owner !== 0 && playerBorders.has(v.owner) && !atPeace(0, v.owner);
+const canLanding = v => active() && !!v && v.owner !== 0 && !atPeace(0, v.owner) && v.waterside && mil.units.gunboat > 0 && mil.navalCd <= 0 && playerHasPort;
+const canAirstrike = v => active() && !!v && v.owner > 0 && mil.units.bomber > 0 && mil.airCd <= 0 && !atPeace(0, v.owner);
 
 function doAttack(v = selected) {
   if (!canAttack(v)) return;
@@ -1121,7 +1156,7 @@ function doAirstrike(v = selected) {
 }
 
 // ---------- Missiles ----------
-const canMissile = v => active() && !!v && v.owner > 0 && mil.units.missile > 0 && mil.missileCd <= 0;
+const canMissile = v => active() && !!v && v.owner > 0 && mil.units.missile > 0 && mil.missileCd <= 0 && !atPeace(0, v.owner);
 
 // Turn every `enemy` village within MISSILE_RADIUS of v neutral. Returns villages hit.
 function missileImpact(v, enemy) {
@@ -1160,6 +1195,16 @@ function doMissile(v = selected) {
   mil.units.missile--;
   mil.missileCd = 3;
   stats.missiles = (stats.missiles || 0) + 1;
+  const aaa = Math.min(.75, (factions[enemy].units?.launcher || 0) * .25) + (dbuild[v.district].defense === enemy ? .25 : 0);
+  if (Math.random() < aaa) {
+    ring(v, '#8fd3ff', 900, 500);
+    floatText(v, 'Intercepted', '#8fd3ff');
+    log(`${names[enemy]} shot down your missile over ${v.districtName}.`, enemy, true, true);
+    $('status').textContent = 'Your missile was intercepted.';
+    sound('deny');
+    updatePanel();
+    return;
+  }
   const hit = missileImpact(v, enemy);
   log(`Missile hit ${names[enemy]} in ${v.districtName}: ${hit} villages destroyed.`, 0, true);
   banner('Missile strike', '#ff5a4d');
@@ -1170,13 +1215,101 @@ function doMissile(v = selected) {
   updatePanel();
 }
 
+// Rivals build in districts they fully hold: cities first, then defense and bases.
+function aiBuild(o, d) {
+  const f = factions[o];
+  const mine = dinfo.map((_, k) => k).filter(k => secured(k, o));
+  if (!mine.length || Math.random() > d.cityP * 4) return;
+  const k = pick(mine), b = dbuild[k];
+  const order = difficulty === 'easy' ? ['city', 'defense'] : ['city', 'defense', 'barracks', 'airport', 'port', 'silo'];
+  const want = order.filter(key => b[key] === undefined && (!BUILDINGS[key].water || dinfo[k].waterside)
+    && (key === 'city' || key === 'defense' || !hasBuilding(o, key)));
+  if (!want.length) return;
+  const key = want[0] === 'city' || Math.random() < .5 ? want[0] : pick(want);
+  if (f.gold < BUILDINGS[key].cost) return;
+  f.gold -= BUILDINGS[key].cost;
+  b[key] = o;
+  dirty = true;
+  if (key !== 'defense') log(`${names[o]} built ${/^[aeiou]/i.test(BUILDINGS[key].name) ? 'an' : 'a'} ${BUILDINGS[key].name.toLowerCase()} in ${dinfo[k].name}.`, o);
+}
+
+// Rivals train units their bases support.
+function aiTrain(o, d) {
+  const f = factions[o];
+  if (Math.random() > d.milP) return;
+  const options = Object.keys(NEEDS).filter(key => {
+    const n = dbuild.reduce((a, b) => a + (b[NEEDS[key]] === o ? 1 : 0), 0);
+    return n && f.units[key] < n * PER_BASE[key] && f.gold >= UNITS[key].cost + 40;
+  });
+  if (!options.length) return;
+  const key = pick(options);
+  f.gold -= UNITS[key].cost;
+  f.units[key]++;
+}
+
+// Rivals use their forces: missiles at you, airstrikes and naval landings at whoever is weakest.
+function aiMilitary(o, d) {
+  const f = factions[o];
+  if (f.airCd > 0) f.airCd--;
+  if (f.navalCd > 0) f.navalCd--;
+  if (Math.random() > d.actP * 4) return false;
+  const roll = Math.random();
+  if (f.units.missile > 0 && owned[0] > 50 && !atPeace(o, 0) && ticks > d.grace * TICKS_PER_DAY && roll < .3) { aiMissile(o); return true; }
+  const enemies = owned.map((n, e) => e).filter(e => e !== o && owned[e] > 0 && !atPeace(o, e) && !(e === 0 && ticks < d.grace * TICKS_PER_DAY));
+  if (!enemies.length) return false;
+  const foe = difficulty === 'hard' && enemies.includes(0) && Math.random() < .5 ? 0 : minBy(enemies, e => factions[e].troops / Math.max(1, owned[e]));
+  if (f.units.bomber > 0 && f.airCd <= 0 && roll < .65) {
+    const targets = villages.filter(v => v.owner === foe);
+    if (targets.length) { aiAirstrike(o, pick(targets)); f.airCd = Math.max(10, 36 - 6 * f.units.bomber); return true; }
+  }
+  if (f.units.gunboat > 0 && f.navalCd <= 0) {
+    const ports = villages.filter(v => v.owner === o && v.waterside);
+    if (!ports.length) return false;
+    const port = pick(ports);
+    const prey = Math.random() < .6 ? -1 : foe;
+    const shore = villages.filter(v => v.owner === prey && v.waterside && !v.neighbors.some(n => n.owner === o));
+    if (!shore.length) return false;
+    const v = minBy(shore, s => (s.x - port.x) ** 2 + (s.y - port.y) ** 2);
+    const cost = captureCost(v, o, 'naval');
+    const troops = Math.floor(f.troops * d.ratio);
+    if (troops < cost * 3) return false;
+    f.troops -= troops;
+    if (prey >= 0) factions[prey].troops = Math.max(0, factions[prey].troops - cost / 2);
+    shot(port, v, colors[o]);
+    take(v, o);
+    launchAttack(o, prey, troops - cost, [v], true, {x: v.x, y: v.y});
+    f.navalCd = 10;
+    if (prey === 0) { log(`${names[o]} landed troops at ${v.districtName}!`, o, true, true); sound('lost'); }
+    return true;
+  }
+  return false;
+}
+
+function aiAirstrike(o, v) {
+  const enemy = v.owner;
+  let hit = 0;
+  for (const x of villages) {
+    if (x.owner !== enemy || (x.x - v.x) ** 2 + (x.y - v.y) ** 2 > STRIKE_RADIUS * STRIKE_RADIUS) continue;
+    x.shaken = ticks + 24;
+    hit++;
+  }
+  factions[enemy].troops = Math.max(0, factions[enemy].troops - 30 - hit * 2);
+  if (dbuild[v.district].defense === enemy) delete dbuild[v.district].defense;
+  dirty = true;
+  const [x, y] = center(v);
+  const t = performance.now();
+  effects.push({k: 'shot', x1: x + 140, y1: y - 180, x2: x, y2: y, color: colors[o], t, d: 520});
+  effects.push({k: 'blast', x, y, r: STRIKE_RADIUS * cellSize, color: colors[o], t: t + 480, d: 900});
+  if (enemy === 0) { log(`${names[o]} airstrike on ${v.districtName}: ${hit} of your villages weakened.`, o, true, true); sound('strike'); }
+}
+
 // A rival fires at you; anti-missile launchers may shoot it down.
 function aiMissile(o) {
   const mine = villages.filter(v => v.owner === 0);
   if (!mine.length) return;
   const cityTargets = mine.filter(v => dbuild[v.district].city === 0);
   const target = cityTargets.length && Math.random() < .5 ? pick(cityTargets) : pick(mine);
-  factions[o].gold -= 150;
+  factions[o].units.missile--;
   let from = null, bd = Infinity;
   for (const v of villages) {
     if (v.owner !== o) continue;
@@ -1197,9 +1330,187 @@ function aiMissile(o) {
   sound('lost');
 }
 
+// World-level state that later systems (weather, diplomacy) keep; saved with the game.
+let world = {};
+const worldState = () => world;
+function loadWorldState(w) { world = w || {}; }
+
+// ---------- Weather: cyclones and floods ----------
+const STORM_NAMES = ['Ashar', 'Bijli', 'Jhor', 'Toofan', 'Megh', 'Shrabon', 'Kalboishakhi', 'Nodi', 'Borsha', 'Dhoa'];
+const WARNING_TICKS = 2 * TICKS_PER_DAY;
+
+function weatherTick() {
+  const w = world.weather;
+  if (w) {
+    if (ticks >= w.at) landfall(w);
+    return;
+  }
+  if (ticks < 12 * TICKS_PER_DAY || Math.random() > 1 / (TICKS_PER_DAY * 18)) return;
+  const coastal = dinfo.map((d, k) => k).filter(k => villages.some(v => v.district === k && v.coastal));
+  const river = dinfo.map((d, k) => k).filter(k => dinfo[k].waterside && !coastal.includes(k));
+  const cyclone = coastal.length && (Math.random() < .55 || !river.length);
+  const pool = cyclone ? coastal : river;
+  if (!pool.length) return;
+  const k = pick(pool), c = dinfo[k].center;
+  if (!c) return;
+  const type = cyclone ? 'cyclone' : 'flood';
+  const name = type === 'cyclone' ? 'Cyclone ' + pick(STORM_NAMES) : 'Monsoon flood';
+  const r = type === 'cyclone' ? Math.round(Math.sqrt(W * H) / 9) : Math.round(Math.sqrt(W * H) / 16);
+  world.weather = {type, k, name, x: c.x, y: c.y, r, at: ticks + WARNING_TICKS};
+  log(`${name} warning: expected to hit ${dinfo[k].name} in 2 days.`, -1, true, owned[0] > 0 && villages.some(v => v.owner === 0 && (v.x - c.x) ** 2 + (v.y - c.y) ** 2 < r * r));
+  banner(name + ' warning · ' + dinfo[k].name, type === 'cyclone' ? '#9cc8ff' : '#6fb7d8');
+}
+
+function landfall(w) {
+  world.weather = null;
+  const r2 = w.r * w.r;
+  const hitBy = names.map(() => 0);
+  const districts = new Set();
+  for (const v of villages) {
+    if ((v.x - w.x) ** 2 + (v.y - w.y) ** 2 > r2) continue;
+    if (w.type === 'flood' && !v.waterside && Math.random() < .5) continue;
+    districts.add(v.district);
+    if (v.owner >= 0) { hitBy[v.owner]++; v.shaken = ticks + 24; }
+  }
+  hitBy.forEach((n, o) => {
+    if (!n) return;
+    factions[o].troops = Math.max(0, factions[o].troops - n * (w.type === 'cyclone' ? 4 : 2));
+    if (w.type === 'flood') factions[o].gold = Math.max(0, factions[o].gold - n);
+  });
+  const wrecked = [];
+  if (w.type === 'cyclone') {
+    for (const k of districts) {
+      const b = dbuild[k];
+      if (b.defense !== undefined) continue; // shelters and embankments protect the district
+      for (const key of Object.keys(b)) {
+        if (Math.random() < .4) { if (b[key] === 0) wrecked.push(BUILDINGS[key].name + ' in ' + dinfo[k].name); delete b[key]; }
+      }
+    }
+  }
+  dirty = true;
+  effects.push({k: 'storm', x: (w.x + .5) * cellSize, y: (w.y + .5) * cellSize, r: w.r * cellSize, t: performance.now(), d: 2600, flood: w.type === 'flood'});
+  const yours = hitBy[0];
+  log(`${w.name} hit ${dinfo[w.k].name}` + (yours ? `: ${fmt(yours)} of your villages battered` : '') + (wrecked.length ? `; destroyed your ${wrecked.join(', ')}` : '') + '.', -1, true, yours > 0);
+  banner(w.name + ' makes landfall', w.type === 'cyclone' ? '#9cc8ff' : '#6fb7d8');
+  if (yours) sound('lost');
+}
+
+// ---------- Diplomacy ----------
+const TRUCE_TICKS = 10 * TICKS_PER_DAY;
+const atPeace = (a, b) => (a === 0 && b > 0 && factions[b].truceUntil > ticks) || (b === 0 && a > 0 && factions[a].truceUntil > ticks);
+const strength = o => factions[o].troops + owned[o] * 8;
+
+function offerTruce(o) {
+  const f = factions[o];
+  if (!active() || !owned[o] || atPeace(0, o) || (f.truceCd || 0) > ticks || factions[0].gold < 50) { sound('deny'); return; }
+  factions[0].gold -= 50;
+  const ratioS = strength(0) / Math.max(1, strength(o));
+  const fighting = attacks.some(a => (a.attacker === o && a.target === 0) || (a.attacker === 0 && a.target === o));
+  const chance = clamp(.3 + (ratioS - 1) * .35 + (fighting ? .1 : 0) - (world.betrayals || 0) * .15, .05, .9);
+  if (Math.random() < chance) {
+    f.truceUntil = ticks + TRUCE_TICKS;
+    for (const a of [...attacks]) if ((a.attacker === o && a.target === 0) || (a.attacker === 0 && a.target === o)) endAttack(a, a.attacker === 0);
+    log(`${names[o]} accepted a 10-day truce.`, o, true);
+    banner('Truce with ' + names[o], colors[o]);
+    sound('build');
+  } else {
+    f.truceCd = ticks + 3 * TICKS_PER_DAY;
+    log(`${names[o]} refused your truce (${Math.round(chance * 100)}% chance).`, o);
+    sound('deny');
+  }
+  updatePanel();
+}
+
+function breakTruce(o) {
+  if (!atPeace(0, o)) return;
+  factions[o].truceUntil = 0;
+  factions[o].truceCd = ticks + 6 * TICKS_PER_DAY;
+  world.betrayals = (world.betrayals || 0) + 1;
+  log(`You broke the truce with ${names[o]}. Other factions will trust you less.`, 0, true, true);
+  banner('War with ' + names[o], colors[o]);
+  updatePanel();
+}
+
+function dipButton(o) {
+  if (!o || !owned[o] || !started || over) return '';
+  const f = factions[o];
+  if (atPeace(0, o)) return `<span class="peace">🕊 ${((f.truceUntil - ticks) / TICKS_PER_DAY).toFixed(1)}d</span><button class="dip war" data-war="${o}">Declare war</button>`;
+  if ((f.truceCd || 0) > ticks) return `<span class="refused">Talks closed ${Math.ceil((f.truceCd - ticks) / TICKS_PER_DAY)}d</span>`;
+  return `<button class="dip" data-truce="${o}" ${factions[0].gold < 50 ? 'disabled' : ''}>Offer truce · 50g</button>`;
+}
+
+// ---------- Save & resume ----------
+const SAVE_KEY = 'bengalfront-save';
+const toB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
+const fromB64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+
+function snapshot() {
+  const fac = factions.map(f => JSON.parse(JSON.stringify(f)));
+  for (const a of attacks) fac[a.attacker].troops += Math.max(0, a.troops); // troops on the march go home
+  const own = new Uint8Array(villages.length);
+  villages.forEach((v, i) => { own[i] = v.owner + 1; });
+  return {
+    v: 1, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll,
+    factions: fac, owners: toB64(own), dbuild, mil, stats, history, logs: logs.slice(0, 40),
+    eliminated: [...eliminated], shaken: villages.filter(v => v.shaken > ticks).map(v => [v.id, v.shaken]),
+    world: worldState(), savedAt: Date.now(),
+  };
+}
+
+function saveGame() {
+  if (!started || over) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); } catch {}
+}
+
+function readSave() {
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch { return null; }
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
+
+function resumeGame() {
+  const s = readSave();
+  if (!s) return;
+  if (s.map !== currentMap.id) loadMap(s.map);
+  if (villages.length !== s.n) { clearSave(); $('status').textContent = 'That save no longer matches this map version.'; return; }
+  store.diff = s.difficulty;
+  reset();
+  const own = fromB64(s.owners), N = names.length;
+  villages.forEach((v, i) => {
+    v.owner = own[i] - 1;
+    if (v.owner >= 0) { owned[v.owner]++; distOwn[v.district * N + v.owner]++; }
+  });
+  for (const [id, until] of s.shaken) villages[id].shaken = until;
+  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll;
+  factions = s.factions; dbuild = s.dbuild; mil = s.mil; stats = s.stats; history = s.history; logs = s.logs;
+  for (const [b] of BRANCHES) mil.queue[b] ||= [];
+  for (const f of factions) { f.units ||= {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}; f.navalCd ||= 0; f.airCd ||= 0; }
+  eliminated = new Set(s.eliminated);
+  loadWorldState(s.world);
+  seenLogs = logs.length;
+  started = true; paused = true; dirty = logDirty = true;
+  paintAll();
+  $('speed').textContent = speed + '×';
+  $('intro').hidden = true;
+  log('Campaign resumed — press Resume or Space when ready.', 0, true);
+  $('status').textContent = 'Campaign resumed (paused).';
+  updatePanel();
+}
+
+function updateContinue() {
+  const s = readSave();
+  const btn = $('continue');
+  btn.hidden = !s || started;
+  if (!s) return;
+  const map = MAPS.find(m => m.id === s.map);
+  let held = 0;
+  try { for (const b of fromB64(s.owners)) if (b === 1) held++; } catch {}
+  btn.innerHTML = `Continue campaign <small>${esc(map ? map.name + (map.sub === 'Quick' ? ' · Quick' : '') : s.map)} · Day ${Math.floor(s.ticks / TICKS_PER_DAY) + 1} · ${fmt(held)} villages · ${DIFFS[s.difficulty]?.label || ''}</small>`;
+}
+
 // ---------- Game over ----------
 function endGame(won, total = false) {
   const d = day();
+  clearSave();
   attacks = [];
   $('status').textContent = won ? 'Victory! The delta is yours.' : 'Defeated. Start a new game to try again.';
   log(won ? 'Victory on day ' + d + '!' : 'Your last village has fallen.', won ? 0 : -1, true, !won);
@@ -1576,6 +1887,45 @@ function frame(now) {
     ctx.fillText(city.name, x, y);
   }
 
+  // Storm warning
+  const w = world.weather;
+  if (w) {
+    const x = (w.x + .5) * cellSize, y = (w.y + .5) * cellSize, r = w.r * cellSize;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = w.type === 'cyclone' ? `rgba(140, 190, 255, ${.08 + pulse * .06})` : `rgba(90, 170, 210, ${.1 + pulse * .06})`;
+    ctx.fill();
+    ctx.setLineDash([6 * px, 5 * px]);
+    ctx.lineDashOffset = reduceMotion ? 0 : -now / 30 * px;
+    ctx.strokeStyle = '#bfe0ff';
+    ctx.lineWidth = 1.6 * px;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (w.type === 'cyclone') {
+      const rot = reduceMotion ? 0 : now / 400;
+      for (let arm = 0; arm < 3; arm++) {
+        ctx.beginPath();
+        for (let t = 0; t < 1; t += .05) {
+          const a = rot + arm * 2.094 + t * 4, rr = r * .12 + t * r * .45;
+          ctx[t ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        }
+        ctx.strokeStyle = 'rgba(225, 240, 255, .7)';
+        ctx.lineWidth = 2 * px;
+        ctx.stroke();
+      }
+    }
+    const days = Math.max(0, (w.at - ticks) / TICKS_PER_DAY);
+    ctx.font = `700 ${11 * px}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3 * px;
+    ctx.strokeStyle = 'rgba(8,22,24,.9)';
+    ctx.fillStyle = '#e6f3ff';
+    const label = `${w.name} · ${days.toFixed(1)} days`;
+    ctx.strokeText(label, x, y - r - 6 * px);
+    ctx.fillText(label, x, y - r - 6 * px);
+    ctx.textAlign = 'start';
+  }
+
   // Effects
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i];
@@ -1616,6 +1966,19 @@ function frame(now) {
       ctx.strokeStyle = '#ffd27a';
       ctx.lineWidth = 2 * px;
       ctx.stroke();
+    } else if (e.k === 'storm') {
+      const rot = now / 150;
+      ctx.globalAlpha = (1 - p) * .8;
+      for (let arm = 0; arm < 4; arm++) {
+        ctx.beginPath();
+        for (let t = 0; t < 1; t += .04) {
+          const a = rot + arm * 1.571 + t * 5, rr = e.r * (.1 + t * .9) * (.6 + p * .4);
+          ctx[t ? 'lineTo' : 'moveTo'](e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr);
+        }
+        ctx.strokeStyle = e.flood ? '#6fb7d8' : '#d9ecff';
+        ctx.lineWidth = 3 * px;
+        ctx.stroke();
+      }
     } else if (e.k === 'text') {
       ctx.globalAlpha = 1 - p;
       ctx.font = `700 ${13 * px}px "JetBrains Mono", monospace`;
@@ -1627,8 +1990,53 @@ function frame(now) {
     }
     ctx.globalAlpha = 1;
   }
+  drawMinimap();
   $('zlevel').textContent = (view.zoom < 10 ? view.zoom.toFixed(1) : Math.round(view.zoom)) + '×';
 }
+
+// ---------- Minimap ----------
+const mini = $('minimap');
+const mctx = mini.getContext('2d');
+let miniFrame = 0;
+function drawMinimap() {
+  const show = view.zoom > 1.2;
+  mini.classList.toggle('show', show);
+  if (!show || (miniFrame++ % 4)) return;
+  const mw = 150, mh = Math.round(mw * WORLD_H / WORLD_W);
+  if (mini.width !== mw * dpr || mini.height !== mh * dpr) {
+    mini.width = mw * dpr; mini.height = mh * dpr;
+    mini.style.width = mw + 'px'; mini.style.height = mh + 'px';
+  }
+  const m = mw / WORLD_W;
+  mctx.setTransform(dpr * m, 0, 0, dpr * m, 0, 0);
+  mctx.clearRect(0, 0, WORLD_W, WORLD_H);
+  mctx.save();
+  mctx.clip(regionPath);
+  mctx.imageSmoothingEnabled = true;
+  mctx.drawImage(terr, 0, 0, WORLD_W, WORLD_H);
+  mctx.restore();
+  const {s, ox, oy} = vt();
+  const x0 = -ox / s, y0 = -oy / s, x1 = (cw - ox) / s, y1 = (ch - oy) / s;
+  mctx.lineWidth = 2 / m;
+  mctx.strokeStyle = '#fff0aa';
+  mctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  if (world.weather) {
+    mctx.beginPath();
+    mctx.arc((world.weather.x + .5) * cellSize, (world.weather.y + .5) * cellSize, world.weather.r * cellSize, 0, Math.PI * 2);
+    mctx.strokeStyle = '#bfe0ff';
+    mctx.stroke();
+  }
+}
+function miniJump(e) {
+  const r = mini.getBoundingClientRect();
+  const wx = (e.clientX - r.left) / r.width * WORLD_W, wy = (e.clientY - r.top) / r.height * WORLD_H;
+  const s = baseScale() * view.tz;
+  view.tx = -(wx - WORLD_W / 2) * s;
+  view.ty = -(wy - WORLD_H / 2) * s;
+  clampView(e.type !== 'pointerdown');
+}
+mini.addEventListener('pointerdown', e => { mini.setPointerCapture(e.pointerId); miniJump(e); });
+mini.addEventListener('pointermove', e => { if (e.buttons) miniJump(e); });
 
 function drawSpark() {
   const w = spark.clientWidth, h = spark.clientHeight;
@@ -1671,7 +2079,7 @@ function drawSpark() {
 // ---------- Panel ----------
 function describe(v) {
   const tags = [];
-  const owner = v.owner < 0 ? 'Neutral' : v.owner === 0 ? 'Your territory' : names[v.owner];
+  const owner = v.owner < 0 ? 'Neutral' : v.owner === 0 ? 'Your territory' : names[v.owner] + (atPeace(0, v.owner) ? ' (truce)' : '');
   const k = v.district;
   tags.push([`${v.districtName}: ${Math.round(share(k, 0) * 100)}% yours`, secured(k, 0) ? 'good' : '']);
   for (const [key, o] of Object.entries(dbuild[k])) tags.push([BUILDINGS[key].name + (o === 0 ? '' : ' (' + names[o] + ')'), o === 0 ? 'gold' : 'warn']);
@@ -1679,6 +2087,7 @@ function describe(v) {
   if (v.ferry) tags.push(['Ferry to ' + v.ferry.districtName, 'water']);
   if (v.coastal) tags.push(['Coastal', 'water']);
   else if (v.riverside) tags.push(['Riverside', 'water']);
+  for (const r of dinfo[k].res) tags.push([RESOURCES[r].icon + ' ' + RESOURCES[r].name, 'gold']);
   tags.push([v.km2.toFixed(1) + ' km²', '']);
   let hint = '', bad = false;
   if (!started) hint = 'Click to plant your banner here';
@@ -1686,6 +2095,9 @@ function describe(v) {
     hint = secured(k, 0) ? 'District secured: build in the Orders tab' : `Take the rest of ${v.districtName} to build there`;
   } else if (playerBorders.has(v.owner)) {
     hint = `Double-click (or D) to conquer all of ${v.districtName} · C pushes toward here`;
+  } else if (v.owner > 0 && atPeace(0, v.owner)) {
+    hint = `Truce with ${names[v.owner]} — declare war in Ranks to attack`;
+    bad = true;
   } else if (canLanding(v)) {
     hint = 'Naval landing possible (L)';
   } else {
@@ -1712,7 +2124,7 @@ function updatePanel() {
   $('bar').style.width = pct + '%';
   const cap = troopCap(c0);
   $('troops').textContent = started ? fmtShort(player.troops) : '—';
-  $('troopinfo').textContent = started ? `+${fmt(regen(c0) * speed * 1000 / TICK_MS)}/s` : '—';
+  $('troopinfo').textContent = started ? `+${fmt(regen(c0) * DIFFS[difficulty].pboost * speed * 1000 / TICK_MS)}/s` : '—';
   $('troopinfo').parentElement.title = started ? `Cap ${fmt(cap)} troops · +${fmt(regen(c0) * speed * 1000 / TICK_MS)} per second` : '';
   $('troopbar').style.width = (started ? Math.min(100, player.troops / cap * 100) : 0) + '%';
   $('gold').textContent = started ? fmtShort(player.gold) : '—';
@@ -1740,7 +2152,8 @@ function updatePanel() {
     .sort((a, b) => b.villages - a.villages || a.owner - b.owner)
     .map(({owner, villages: held}) => `<div class="rank${owner === 0 ? ' player' : ''}${owner && eliminated.has(owner) ? ' out' : ''}">
       <span class="dot" style="background:${colors[owner]}"></span><span>${names[owner]}</span>
-      <span class="bar"><i style="width:${held / max * 100}%;background:${colors[owner]}"></i></span><b>${fmt(held)}</b></div>`).join('');
+      <span class="bar"><i style="width:${held / max * 100}%;background:${colors[owner]}"></i></span><b>${fmt(held)}</b>
+      <small class="forcesline">${forceLine(owner)}${dipButton(owner)}</small></div>`).join('');
 
   const p = Number($('power').value);
   $('percent').textContent = p + '%';
@@ -1789,6 +2202,15 @@ function updatePanel() {
   renderLog();
   drawSpark();
   if (hovered) showTip(hovered, tipPos.x, tipPos.y);
+}
+
+const FORCE_ICONS = {tank: '▣', gunboat: '⛴', frigate: '⚓', fighter: '✈', bomber: '✈✈', missile: '▲', launcher: '◆'};
+function forceLine(o) {
+  const u = o === 0 ? mil.units : factions[o].units;
+  if (!u) return '';
+  const parts = Object.entries(FORCE_ICONS).filter(([k]) => u[k] > 0).map(([k, ic]) => `<span title="${UNITS[k].name}">${ic}${u[k]}</span>`);
+  const bases = ['barracks', 'airport', 'port', 'silo'].filter(k => hasBuilding(o, k)).map(k => BUILDINGS[k].glyph).join('');
+  return (bases ? `<span class="bases" title="Bases">${bases}</span>` : '') + parts.join('');
 }
 
 // ---------- Armed forces panel ----------
@@ -1886,6 +2308,8 @@ function updateDistrict() {
   $('dbar').style.width = pct + '%';
   let lead = -1, best = -1;
   for (let o = 0; o < names.length; o++) { const n = distOwn[k * names.length + o]; if (n > best) { best = n; lead = o; } }
+  const ctl = controller(k);
+  $('dres').innerHTML = di.res.length ? di.res.map(r => `<span class="res" title="${RESOURCES[r].name}">${RESOURCES[r].icon} ${RESOURCES[r].name} <b>${RESOURCES[r].gold ? '+' + RESOURCES[r].gold + ' gold' : ''}${RESOURCES[r].growth ? (RESOURCES[r].gold ? ', ' : '') + '+' + Math.round(RESOURCES[r].growth * 100) + '% growth' : ''}</b></span>`).join('') + `<span class="ctl">${ctl >= 0 ? 'Bonus goes to ' + (ctl === 0 ? 'you' : names[ctl]) : 'Hold over half to earn it'}</span>` : '<span class="ctl">No special resource</span>';
   $('dmeta').textContent = `${DIVS[di.div]} division · ${fmt(di.total)} villages · ${fmt(di.km2)} km²` + (best > 0 ? ` · led by ${names[lead]}` : '') + (di.waterside ? ' · waterside' : '');
   for (const key of Object.keys(BUILDINGS)) {
     const btn = document.querySelector(`[data-build="${key}"]`);
@@ -1909,7 +2333,7 @@ function renderDistricts() {
     const icons = Object.entries(dbuild[k]).map(([key, o]) => `<span style="color:${colors[o]}">${BUILDINGS[key].glyph}</span>`).join('');
     return `<div class="drow${k === selDistrict ? ' on' : ''}${secured(k, 0) ? ' sec' : ''}" data-k="${k}">
       <i class="dot" style="background:${lead >= 0 ? colors[lead] : '#aebf93'}"></i>
-      <span class="dn">${esc(di.name)}</span><span class="di">${icons}</span>
+      <span class="dn">${esc(di.name)} <span class="dr">${di.res.map(r => RESOURCES[r].icon).join('')}</span></span><span class="di">${icons}</span>
       <span class="dbar"><i style="width:${s * 100}%"></i></span><b>${secured(k, 0) ? '✓' : Math.round(s * 100) + '%'}</b>
       ${canConquer(k) ? `<button class="dq" data-conq="${k}" title="Conquer ${esc(di.name)}">⚔</button>` : '<span></span>'}</div>`;
   }).join('');
@@ -2048,6 +2472,11 @@ $('conquerd').onclick = () => doConquer(selected ? selected.district : selDistri
 $('landing').onclick = () => doLanding();
 $('airstrike').onclick = () => doAirstrike();
 $('missile').onclick = () => doMissile();
+$('ranks').addEventListener('pointerdown', e => {
+  const t = e.target.closest('[data-truce]'), w = e.target.closest('[data-war]');
+  if (t && !t.disabled) offerTruce(Number(t.dataset.truce));
+  if (w) breakTruce(Number(w.dataset.war));
+});
 $('fronts').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-recall]');
   if (b) recall(Number(b.dataset.recall));
@@ -2067,7 +2496,8 @@ function openIntro(asHelp) {
   $('intro').dataset.help = asHelp ? '1' : '';
   $('diffwrap').hidden = asHelp;
   $('mapwrap').hidden = asHelp;
-  $('go').textContent = asHelp ? 'Resume campaign' : 'Choose your start →';
+  $('go').textContent = asHelp ? 'Resume campaign' : 'New campaign: choose your start →';
+  updateContinue();
   document.querySelectorAll('#diff button').forEach(b => b.classList.toggle('on', b.dataset.d === difficulty));
 }
 function closeIntro() {
@@ -2077,6 +2507,10 @@ function closeIntro() {
   updatePanel();
 }
 $('go').onclick = closeIntro;
+$('continue').onclick = () => { $('continue').disabled = true; setTimeout(() => { resumeGame(); $('continue').disabled = false; }, 20); };
+setInterval(saveGame, 15000);
+addEventListener('pagehide', saveGame);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 $('help').onclick = () => {
   if (!$('intro').hidden) return closeIntro();
   helpWasPaused = paused;
