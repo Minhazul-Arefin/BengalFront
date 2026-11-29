@@ -1144,7 +1144,7 @@ function checkOutcome() {
     endGame(!!held, true);
     return;
   }
-  const rivalsAlive = owned.some((n, o) => o && n);
+  const rivalsAlive = owned.some((n, o) => o && n && !factions[o].ally);
   if (held && held < villages.length * .75 && rivalsAlive) return;
   over = true;
   endGame(!!held);
@@ -1157,12 +1157,18 @@ function continueConquest() {
   $('end').hidden = true;
   banner(L('Conquer them all', 'সব দখল করুন'), colors[0]);
   log(L('The campaign continues: take every last village.', 'অভিযান চলছে: প্রতিটি গ্রাম দখল করুন।'), 0, true);
+  for (const [o, f] of factions.entries()) if (o && f.ally && owned[o]) {
+    f.ally = false;
+    f.truceUntil = ticks + 2 * TICKS_PER_DAY;
+    log(L(`${names[o]} leaves the alliance — the war for the whole delta begins in 2 days.`, `${names[o]} মিত্রতা ছেড়েছে — ২ দিন পর পুরো বদ্বীপের যুদ্ধ।`), o, true);
+  }
   $('status').textContent = L('Total conquest: hold 100% of the map to finish.', 'সম্পূর্ণ বিজয়: শেষ করতে মানচিত্রের 100% দখল করুন।');
   updatePanel();
 }
 
 function aiTurn(o, d) {
   const f = factions[o];
+  if (f.ally && owned[0] > villages.length * .6 && Math.random() < .03) leaveAlliance(o, true);
   const border = new Map();
   const sample = new Map();
   let any = false;
@@ -1185,7 +1191,18 @@ function aiTurn(o, d) {
   const onPlayer = attacks.filter(a => a.target === 0 && a.attacker !== o).length;
   const sparePlayer = ticks < d.grace * TICKS_PER_DAY || onPlayer >= d.gang;
   const enemies = [...border.keys()].filter(k => k >= 0 && !atPeace(o, k) && !(k === 0 && sparePlayer));
-  if (border.has(-1) && (Math.random() < .8 || !enemies.length)) target = -1;
+  // Allies join your wars first: hit a rival you're fighting (or one attacking you), if they border it.
+  let shared = [];
+  if (f.ally) {
+    const foes = new Set();
+    for (const a of attacks) {
+      if (a.attacker === 0 && a.target > 0) foes.add(a.target);
+      if (a.target === 0 && a.attacker > 0) foes.add(a.attacker);
+    }
+    shared = enemies.filter(e => foes.has(e));
+  }
+  if (shared.length && Math.random() < .7) target = pick(shared);
+  else if (border.has(-1) && (Math.random() < .8 || !enemies.length)) target = -1;
   else if (enemies.length) {
     if (difficulty === 'hard' && enemies.includes(0) && Math.random() < .35) target = 0;
     else target = minBy(enemies, e => factions[e].troops / Math.max(1, owned[e]));
@@ -1709,7 +1726,9 @@ function landfall(w) {
 
 // ---------- Diplomacy ----------
 const TRUCE_TICKS = 10 * TICKS_PER_DAY;
-const atPeace = (a, b) => (a === 0 && b > 0 && factions[b].truceUntil > ticks) || (b === 0 && a > 0 && factions[a].truceUntil > ticks);
+const friendly = o => !!factions[o].ally || factions[o].truceUntil > ticks;
+const atPeace = (a, b) => (a === 0 && b > 0 && friendly(b)) || (b === 0 && a > 0 && friendly(a));
+const ALLY_COST = 150, AID_TICKS = 5 * TICKS_PER_DAY;
 const strength = o => factions[o].troops + owned[o] * 8;
 
 function offerTruce(o) {
@@ -1734,7 +1753,7 @@ function offerTruce(o) {
 }
 
 function breakTruce(o) {
-  if (!atPeace(0, o)) return;
+  if (!atPeace(0, o) || factions[o].ally) return;
   factions[o].truceUntil = 0;
   factions[o].truceCd = ticks + 6 * TICKS_PER_DAY;
   world.betrayals = (world.betrayals || 0) + 1;
@@ -1743,10 +1762,79 @@ function breakTruce(o) {
   updatePanel();
 }
 
+// ---------- Alliances ----------
+// An alliance grows out of a truce. Allies never attack you, fight the rivals you fight, and send troops when asked.
+function offerAlliance(o) {
+  const f = factions[o];
+  if (!active() || !owned[o] || f.ally || !(f.truceUntil > ticks) || (f.allyCd || 0) > ticks || factions[0].gold < ALLY_COST) { sound('deny'); return; }
+  factions[0].gold -= ALLY_COST;
+  const ratioS = strength(0) / Math.max(1, strength(o));
+  const bigger = owned.some((n, x) => x && x !== o && n > owned[o]);   // a common threat makes friends
+  const allies = factions.filter((x, i) => i && x.ally).length;
+  const chance = clamp(.35 + (ratioS - 1) * .25 + (bigger ? .15 : 0) - (world.betrayals || 0) * .2 - allies * .1, .05, .85);
+  if (Math.random() < chance) {
+    f.ally = true;
+    log(L(`${names[o]} joined you in an alliance.`, `${names[o]} আপনার সঙ্গে মিত্রতা করেছে।`), o, true);
+    banner(L('Alliance with ' + names[o], names[o] + '-এর সঙ্গে মিত্রতা'), colors[o]);
+    sound('win');
+  } else {
+    f.allyCd = ticks + 4 * TICKS_PER_DAY;
+    log(L(`${names[o]} turned down an alliance (${Math.round(chance * 100)}% chance).`, `${names[o]} মিত্রতা প্রত্যাখ্যান করেছে (সম্ভাবনা ছিল ${Math.round(chance * 100)}%)।`), o);
+    sound('deny');
+  }
+  updatePanel();
+}
+
+function leaveAlliance(o, byThem = false) {
+  const f = factions[o];
+  if (!f.ally) return;
+  f.ally = false;
+  f.truceUntil = byThem ? ticks + 2 * TICKS_PER_DAY : 0;   // they give you two days' notice
+  f.truceCd = f.allyCd = ticks + 8 * TICKS_PER_DAY;
+  if (byThem) {
+    log(L(`${names[o]} left the alliance, fearing your power. War resumes in 2 days.`, `আপনার শক্তিতে ভয় পেয়ে ${names[o]} মিত্রতা ছেড়েছে। ২ দিন পর যুদ্ধ।`), o, true, true);
+    banner(L(names[o] + ' left the alliance', names[o] + ' মিত্রতা ছেড়েছে'), colors[o]);
+  } else {
+    world.betrayals = (world.betrayals || 0) + 2;
+    log(L(`You left the alliance with ${names[o]}. Others will trust you much less.`, `আপনি ${names[o]}-এর সঙ্গে মিত্রতা ভাঙলেন। অন্যরা আপনাকে অনেক কম বিশ্বাস করবে।`), 0, true, true);
+    banner(L('War with ' + names[o], names[o] + '-এর সঙ্গে যুদ্ধ'), colors[o]);
+  }
+  updatePanel();
+}
+
+function requestAid(o) {
+  const f = factions[o];
+  if (!active() || !f.ally || (f.aidCd || 0) > ticks) { sound('deny'); return; }
+  const amount = Math.floor(f.troops * .15);
+  f.aidCd = ticks + AID_TICKS;
+  if (amount < 20) {
+    log(L(`${names[o]} has no troops to spare right now.`, `${names[o]}-এর এখন দেওয়ার মতো সৈন্য নেই।`), o);
+    sound('deny');
+    updatePanel();
+    return;
+  }
+  f.troops -= amount;
+  factions[0].troops += amount;
+  const allyVillage = villages.find(v => v.owner === o);
+  const meet = allyVillage && nearestOf(0, allyVillage);
+  if (meet) { march(o, meet); floatText(meet, '+' + fmt(amount), colors[o]); }
+  log(L(`${names[o]} sent you ${fmt(amount)} troops.`, `${names[o]} আপনাকে ${fmt(amount)} সৈন্য পাঠিয়েছে।`), o, true);
+  sound('build');
+  updatePanel();
+}
+
 function dipButton(o) {
   if (!o || !owned[o] || !started || over) return '';
   const f = factions[o];
-  if (atPeace(0, o)) { const d = ((f.truceUntil - ticks) / TICKS_PER_DAY).toFixed(1); return `<span class="peace">🕊 ${L(d + 'd', d + ' দিন')}</span><button class="dip war" data-war="${o}">${L('Declare war', 'যুদ্ধ ঘোষণা')}</button>`; }
+  if (f.ally) {
+    const ready = (f.aidCd || 0) <= ticks, d = Math.ceil(((f.aidCd || 0) - ticks) / TICKS_PER_DAY);
+    return `<span class="ally">🤝 ${L('Ally', 'মিত্র')}</span><button class="dip" data-aid="${o}" ${ready ? '' : 'disabled'}>${ready ? L('Ask for troops', 'সৈন্য চান') : L(`Aid in ${d}d`, `সাহায্য ${d} দিন পরে`)}</button><button class="dip war" data-leave="${o}">${L('Leave', 'ছাড়ুন')}</button>`;
+  }
+  if (atPeace(0, o)) {
+    const d = ((f.truceUntil - ticks) / TICKS_PER_DAY).toFixed(1);
+    const allyBtn = (f.allyCd || 0) > ticks ? '' : `<button class="dip" data-ally="${o}" ${factions[0].gold < ALLY_COST ? 'disabled' : ''}>${L('Offer alliance · 150g', 'মিত্রতা · ১৫০ সোনা')}</button>`;
+    return `<span class="peace">🕊 ${L(d + 'd', d + ' দিন')}</span>${allyBtn}<button class="dip war" data-war="${o}">${L('Declare war', 'যুদ্ধ ঘোষণা')}</button>`;
+  }
   if ((f.truceCd || 0) > ticks) { const d = Math.ceil((f.truceCd - ticks) / TICKS_PER_DAY); return `<span class="refused">${L(`Talks closed ${d}d`, `আলোচনা বন্ধ ${d} দিন`)}</span>`; }
   return `<button class="dip" data-truce="${o}" ${factions[0].gold < 50 ? 'disabled' : ''}>${L('Offer truce · 50g', 'যুদ্ধবিরতি · ৫০ সোনা')}</button>`;
 }
@@ -1846,10 +1934,11 @@ function endGame(won, total = false) {
   } else if (prev) bestLine = L(`Best ${DIFFS[difficulty].label} victory: day ${prev}.`, `সেরা ${DIFFS[difficulty].label} বিজয়: দিন ${prev}।`);
   const held = owned[0];
   $('endkick').textContent = mapName(currentMap) + ' · ' + DIFFS[difficulty].label;
-  $('endtitle').textContent = won ? (total ? L('Total conquest', 'সম্পূর্ণ বিজয়') : L('Victory', 'বিজয়')) : L('Defeat', 'পরাজয়');
+  $('endtitle').textContent = won ? (total ? L('Total conquest', 'সম্পূর্ণ বিজয়') : factions.some((f, o) => o && f.ally && owned[o]) ? L('Allied victory', 'মিত্রজোটের বিজয়') : L('Victory', 'বিজয়')) : L('Defeat', 'পরাজয়');
   $('conquer').hidden = !canKeep;
   $('endtitle').style.color = won ? 'var(--gold)' : 'var(--danger)';
-  $('endsub').textContent = won
+  const allied = won && !total && factions.some((f, o) => o && f.ally && owned[o]);
+  $('endsub').textContent = allied ? L(`You and your allies hold the delta. Every enemy is gone by day ${d}.`, `আপনি ও আপনার মিত্ররা বদ্বীপ জয় করেছেন। দিন ${d}-এ সব শত্রু নির্মূল।`) : won
     ? (total ? L(`Every one of ${fmt(villages.length)} villages in ${mapName(currentMap)} is yours, on day ${d}.`, `দিন ${d}-এ ${mapName(currentMap)}-এর ${fmt(villages.length)}টি গ্রামের সবই এখন আপনার।`)
       : L(`You united ${Math.round(held / villages.length * 100)}% of ${mapName(currentMap)} in ${d} days. Keep going to take it all?`, `${d} দিনে আপনি ${mapName(currentMap)}-এর ${Math.round(held / villages.length * 100)}% একত্র করেছেন। বাকিটাও দখল করবেন?`))
     : L(`Your front collapsed on day ${d}.`, `দিন ${d}-এ আপনার ফ্রন্ট ভেঙে পড়েছে।`);
@@ -2886,7 +2975,7 @@ function drawSpark() {
 // ---------- Panel ----------
 function describe(v) {
   const tags = [];
-  const owner = v.owner < 0 ? L('Neutral', 'নিরপেক্ষ') : v.owner === 0 ? L('Your territory', 'আপনার এলাকা') : names[v.owner] + (atPeace(0, v.owner) ? L(' (truce)', ' (যুদ্ধবিরতি)') : '');
+  const owner = v.owner < 0 ? L('Neutral', 'নিরপেক্ষ') : v.owner === 0 ? L('Your territory', 'আপনার এলাকা') : names[v.owner] + (factions[v.owner].ally ? L(' (ally)', ' (মিত্র)') : atPeace(0, v.owner) ? L(' (truce)', ' (যুদ্ধবিরতি)') : '');
   const k = v.district;
   tags.push([L(`${v.districtName}: ${Math.round(share(k, 0) * 100)}% yours`, `${v.districtName}: ${Math.round(share(k, 0) * 100)}% আপনার`), secured(k, 0) ? 'good' : '']);
   const z = v.zone, zp = Math.round(zshare(z, 0) * 100);
@@ -2905,7 +2994,8 @@ function describe(v) {
   } else if (playerBorders.has(v.owner)) {
     hint = L(`Double-click (or D) to conquer ${zinfo[v.zone].name} upazila · C pushes toward here`, `${zinfo[v.zone].name} উপজেলা দখলে ডাবল-ক্লিক (বা D) · C চাপলে এদিকে এগোবে`);
   } else if (v.owner > 0 && atPeace(0, v.owner)) {
-    hint = L(`Truce with ${names[v.owner]} — declare war in Ranks to attack`, `${names[v.owner]}-এর সঙ্গে যুদ্ধবিরতি — আক্রমণ করতে র‍্যাংক ট্যাবে যুদ্ধ ঘোষণা করুন`);
+    hint = factions[v.owner].ally ? L(`${names[v.owner]} is your ally — leave the alliance in Ranks to attack`, `${names[v.owner]} আপনার মিত্র — আক্রমণ করতে র‍্যাংক ট্যাবে মিত্রতা ছাড়ুন`)
+      : L(`Truce with ${names[v.owner]} — declare war in Ranks to attack`, `${names[v.owner]}-এর সঙ্গে যুদ্ধবিরতি — আক্রমণ করতে র‍্যাংক ট্যাবে যুদ্ধ ঘোষণা করুন`);
     bad = true;
   } else if (canLanding(v)) {
     hint = L('Naval landing possible (L)', 'নৌ-অবতরণ সম্ভব (L)');
@@ -3333,8 +3423,12 @@ $('airstrike').onclick = () => doAirstrike();
 $('missile').onclick = () => doMissile();
 $('ranks').addEventListener('pointerdown', e => {
   const t = e.target.closest('[data-truce]'), w = e.target.closest('[data-war]');
+  const al = e.target.closest('[data-ally]'), aid = e.target.closest('[data-aid]'), lv = e.target.closest('[data-leave]');
   if (t && !t.disabled) offerTruce(Number(t.dataset.truce));
   if (w) breakTruce(Number(w.dataset.war));
+  if (al && !al.disabled) offerAlliance(Number(al.dataset.ally));
+  if (aid && !aid.disabled) requestAid(Number(aid.dataset.aid));
+  if (lv) leaveAlliance(Number(lv.dataset.leave));
 });
 $('fronts').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-recall]');

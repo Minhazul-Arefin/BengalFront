@@ -516,3 +516,4 @@ html[lang="bn"] body { line-height: 1.55; }
 .w-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 12px var(--display); }
 .w-foot button { min-height: 32px; padding: 4px 12px; }
 .wmark { font-style: normal; margin-left: 3px; }
+.forcesline .ally { margin-left: auto; color: var(--gold); font-weight: 700; }
