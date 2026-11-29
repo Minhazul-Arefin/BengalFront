@@ -61,7 +61,7 @@ const QUEUE_MAX = 5;
 
 // District buildings: only buildable once you hold every village in the district.
 const BUILDINGS = {
-  city:     {name: 'City', cost: 100, glyph: '●', desc: '+10% troop growth & cap (max 10)'},
+  city:     {name: 'City', cost: 100, glyph: '●', desc: '+10% troop growth & cap each for your first 10 cities, then +3% each'},
   barracks: {name: 'Army base', cost: 90, glyph: '★', desc: 'Trains tanks'},
   airport:  {name: 'Air base', cost: 150, glyph: '✈', desc: 'Trains fighters & bombers; faster airstrikes'},
   port:     {name: 'Naval base', cost: 120, glyph: '⚓', desc: 'Trains gunboats & frigates', water: true},
@@ -233,7 +233,7 @@ const BN = {
     launcher: ['ক্ষেপণাস্ত্র-প্রতিরোধী', 'প্রতিটি লঞ্চারের শত্রু ক্ষেপণাস্ত্র ভূপাতিত করার ২৫% সম্ভাবনা (সর্বোচ্চ ৭৫%)'],
   },
   buildings: {
-    city: ['শহর', '+১০% সৈন্য বৃদ্ধি ও সীমা (সর্বোচ্চ ১০)'],
+    city: ['শহর', 'প্রথম ১০টি শহরে প্রতিটি +১০% সৈন্য বৃদ্ধি ও সীমা, এরপর প্রতিটি +৩%'],
     barracks: ['সেনানিবাস', 'ট্যাংক তৈরি করে'],
     airport: ['বিমানঘাঁটি', 'যুদ্ধবিমান ও বোমারু বিমান তৈরি করে; দ্রুত বিমান হামলা'],
     port: ['নৌঘাঁটি', 'গানবোট ও ফ্রিগেট তৈরি করে'],
@@ -909,8 +909,9 @@ const zlabel = z => zinfo[z].name + ', ' + dinfo[zinfo[z].district].name;
 const hasBuilding = (o, key) => zbuild.some(b => b[key] === o);
 const countBuilding = (o, key) => zbuild.reduce((a, b) => a + (b[key] === o ? 1 : 0), 0);
 // Each side may build at most this many of one building per district.
-const PER_DISTRICT = {city: 3};
-const perDistrictMax = key => PER_DISTRICT[key] || 2;
+// Cities, defenses and missile bases: one per upazila, any number per district.
+const PER_DISTRICT = {barracks: 3, port: 3, airport: 1};
+const perDistrictMax = key => PER_DISTRICT[key] ?? Infinity;
 const builtInDistrict = (k, key, o) => dinfo[k].zones.reduce((a, z) => a + (zbuild[z][key] === o ? 1 : 0), 0);
 const queued = key => Object.values(mil.queue).reduce((a, q) => a + q.filter(x => x.key === key).length, 0);
 const unitCap = key => NEEDS[key] ? countBuilding(0, NEEDS[key]) * PER_BASE[key] : Infinity;
@@ -995,7 +996,8 @@ function standings() {
   return counts;
 }
 
-const cityBoost = c => 1 + .1 * Math.min(10, c.cities);
+// First 10 cities give +10% each, the next 40 give +3% each.
+const cityBoost = c => 1 + .1 * Math.min(10, c.cities) + .03 * clamp(c.cities - 10, 0, 40);
 const troopCap = c => (180 + c.villages * 8) * cityBoost(c);
 const regen = c => (2 + c.villages / 7) * (cityBoost(c) + (c.resGrowth || 0));
 const income = c => 1 + Math.floor(Math.sqrt(c.villages) / 2) + (c.resGold || 0);
@@ -1989,10 +1991,6 @@ function spawnBoat(owner) {
 let boatCheck = 0;
 function updateBoats(now, dt) {
   if (!riverLines.length) return;
-  const fishing = Math.min(36, Math.round(riverLines.length * .2) + 8);
-  let have = 0;
-  for (const b of boats) if (b.owner < 0) have++;
-  for (; have < fishing; have++) { const b = spawnBoat(-1); if (!b) break; boats.push(b); }
   if (now - boatCheck > 1000 && started && factions) {
     boatCheck = now;
     // Navy patrols: each faction's gunboats and frigates sail rivers inside its own land.
@@ -3177,7 +3175,7 @@ function updateDistrict() {
     btn.classList.toggle('built', owner === 0);
     $('bs-' + key).textContent = owner === 0 ? L('Built ✓', 'নির্মিত ✓') : owner > 0 ? L(names[owner] + '’s', names[owner] + '-এর') : why && why !== 'run' && why !== 'hold' ? buildText(why, z, key) : L(BUILDINGS[key].cost + ' gold', BUILDINGS[key].cost + ' সোনা');
   }
-  $('dhint').textContent = zsecured(z, 0) ? L('Choose a building. Each district holds up to 3 cities and 2 of each other building.', 'একটি স্থাপনা বেছে নিন। প্রতি জেলায় সর্বোচ্চ ৩টি শহর এবং অন্য প্রতিটি ২টি।')
+  $('dhint').textContent = zsecured(z, 0) ? L('Choose a building. Each district allows 3 army bases, 3 naval bases and 1 air base; cities, defenses and missile bases fit in every upazila.', 'একটি স্থাপনা বেছে নিন। প্রতি জেলায় ৩টি সেনানিবাস, ৩টি নৌঘাঁটি ও ১টি বিমানঘাঁটি; শহর, প্রতিরক্ষা ও ক্ষেপণাস্ত্র ঘাঁটি প্রতিটি উপজেলায়।')
     : L(`Hold all ${fmt(zi.total)} villages in ${zi.name} to unlock buildings.`, `স্থাপনা খুলতে ${zi.name}-এর ${fmt(zi.total)}টি গ্রামের সবই দখল করুন।`);
 }
 
