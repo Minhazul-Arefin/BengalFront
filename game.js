@@ -329,6 +329,7 @@ function buildGrid(map) {
     for (let i = 0; i < r.pts.length; i += 2) p[i ? 'lineTo' : 'moveTo'](gx(r.pts[i] / 1000) * cellSize, gy(r.pts[i + 1] / 1000) * cellSize);
     return {w: r.w, p};
   }).sort((a, b) => a.w - b.w);
+  buildRiverLines();
   cities = seats.filter(s => map.div < 0 || s.div === map.div)
     .map(s => ({name: s.name, major: map.div < 0 ? s.major : true, x: gx(s.lon), y: gy(s.lat)}));
 }
@@ -694,6 +695,9 @@ function reset() {
   stats = {captured: 0, lost: 0, peak: 0, built: 0, forts: 0, repelled: 0, strikes: 0, landings: 0};
   mil = {units: Object.fromEntries(Object.keys(UNITS).map(k => [k, 0])), queue: Object.fromEntries(BRANCHES.map(([b]) => [b, []])), airCd: 0, navalCd: 0, missileCd: 0};
   conquerAll = canKeep = false;
+  gameId++;
+  boats = [];
+  parts.length = 0;
   world = {};
   history = [];
   eliminated = new Set();
@@ -894,6 +898,7 @@ function launchAttack(attacker, target, troops, from = null, paid = false, focus
     attacks.push(a);
     if (attacker > 0 && target === 0 && performance.now() - lastAlert > 4000) {
       lastAlert = performance.now();
+      if (focus) { const fv = villages[villageAt[focus.y * W + focus.x]]; if (fv) march(attacker, fv); }
       log(L(names[attacker] + ' launched an attack on you (' + fmt(troops) + ' troops).', names[attacker] + ' আপনার ওপর আক্রমণ করেছে (' + fmt(troops) + ' সৈন্য)।'), attacker, false, true);
       sound('lost');
     }
@@ -920,6 +925,7 @@ function advance(a) {
     a.troops -= cost;
     if (v.owner >= 0) factions[v.owner].troops = Math.max(0, factions[v.owner].troops - cost / 2);
     take(v, a.attacker);
+    a.head = v;
     a.taken++;
     for (const n of v.neighbors) if (wants(a, n) && !a.seen.has(n)) { a.seen.add(n); a.heap.push(n, prio(a, n)); }
   }
@@ -1060,6 +1066,7 @@ function doAttack(v = selected) {
     shake(); sound('deny'); return;
   }
   launchAttack(0, v.owner, troops, null, false, {x: v.x, y: v.y});
+  march(0, v);
   ring(v, colors[0], 700);
   floatText(v, '⚔ ' + fmt(troops), '#ffffff');
   $('status').textContent = L(`Sent ${fmt(troops)} troops against ${ownerName(v.owner)}. The front is moving.`, `${fmt(troops)} সৈন্য পাঠানো হলো → ${ownerName(v.owner)}। ফ্রন্ট এগোচ্ছে।`);
@@ -1079,7 +1086,7 @@ function doConquer(k = selDistrict) {
   if (troops < 20) { $('status').textContent = L('Not enough troops — raise the slider or wait.', 'যথেষ্ট সৈন্য নেই — স্লাইডার বাড়ান বা অপেক্ষা করুন।'); sound('deny'); return; }
   const c = dinfo[k].center;
   launchAttack(0, null, troops, null, false, c ? {x: c.x, y: c.y} : null, k);
-  if (c) { ring(c, colors[0], 800); floatText(c, '⚔ ' + fmt(troops), '#ffffff'); }
+  if (c) { march(0, c); ring(c, colors[0], 800); floatText(c, '⚔ ' + fmt(troops), '#ffffff'); }
   $('status').textContent = troops >= need
     ? L(`Sent ${fmt(troops)} troops to take all of ${dinfo[k].name}.`, `পুরো ${dinfo[k].name} দখলে ${fmt(troops)} সৈন্য পাঠানো হলো।`)
     : L(`Sent ${fmt(troops)} of ~${fmt(need)} troops needed for ${dinfo[k].name}. It will take part of it.`, `${dinfo[k].name}-এর জন্য দরকার ~${fmt(need)}, পাঠানো হলো ${fmt(troops)}। এতে আংশিক দখল হবে।`);
@@ -1193,7 +1200,7 @@ function doLanding(v = selected) {
   const prev = v.owner;
   factions[0].troops -= troops;
   if (prev >= 0) factions[prev].troops = Math.max(0, factions[prev].troops - cost / 2);
-  shot(nearestPort(v), v, '#9cc8ff');
+  sail(nearestPort(v), v, 0);
   take(v, 0);
   launchAttack(0, prev, troops - cost, [v], true, {x: v.x, y: v.y});
   mil.navalCd = 8;
@@ -1209,26 +1216,27 @@ function doLanding(v = selected) {
 function doAirstrike(v = selected) {
   if (!canAirstrike(v)) return;
   const enemy = v.owner;
-  let hit = 0;
-  for (const o of villages) {
-    if (o.owner !== enemy || (o.x - v.x) ** 2 + (o.y - v.y) ** 2 > STRIKE_RADIUS * STRIKE_RADIUS) continue;
-    o.shaken = ticks + 24;
-    hit++;
-  }
-  factions[enemy].troops = Math.max(0, factions[enemy].troops - 30 - hit * 2);
-  if (dbuild[v.district].defense === enemy) { delete dbuild[v.district].defense; log(L(`Airstrike destroyed ${names[enemy]}’s defense in ${v.districtName}.`, `বিমান হামলায় ${v.districtName}-এ ${names[enemy]}-এর প্রতিরক্ষা ধ্বংস।`), 0); }
   mil.airCd = airReload();
   stats.strikes++;
-  dirty = true;
-  const [x, y] = center(v);
-  const t = performance.now();
-  effects.push({k: 'shot', x1: x - 140, y1: y - 180, x2: x, y2: y, color: '#ffb347', t, d: 520});
-  effects.push({k: 'blast', x, y, r: STRIKE_RADIUS * cellSize, color: '#ff8a3d', t: t + 480, d: 900});
-  floatText(v, '−' + N(30 + hit * 2), '#ffb347');
-  log(L(`Airstrike on ${names[enemy]} in ${v.districtName}: ${hit} villages hit.`, `${v.districtName}-এ ${names[enemy]}-এর ওপর বিমান হামলা: ${hit}টি গ্রামে আঘাত।`), 0, true);
-  $('status').textContent = L(`Airstrike hit ${hit} ${names[enemy]} villages. Their defenses are halved for 3 days.`, `বিমান হামলায় ${names[enemy]}-এর ${hit}টি গ্রামে আঘাত। ৩ দিন তাদের প্রতিরক্ষা অর্ধেক।`);
-  sound('strike');
+  const delay = flyover(airOrigin(0, v), v, colors[0], '#ffb347');
+  $('status').textContent = L(`Bombers inbound to ${v.districtName}…`, `বোমারু বিমান ${v.districtName}-এর দিকে যাচ্ছে…`);
+  sound('plane');
   updatePanel();
+  later(delay, () => {
+    let hit = 0;
+    for (const o of villages) {
+      if (o.owner !== enemy || (o.x - v.x) ** 2 + (o.y - v.y) ** 2 > STRIKE_RADIUS * STRIKE_RADIUS) continue;
+      o.shaken = ticks + 24;
+      hit++;
+    }
+    factions[enemy].troops = Math.max(0, factions[enemy].troops - 30 - hit * 2);
+    if (dbuild[v.district].defense === enemy) { delete dbuild[v.district].defense; log(L(`Airstrike destroyed ${names[enemy]}’s defense in ${v.districtName}.`, `বিমান হামলায় ${v.districtName}-এ ${names[enemy]}-এর প্রতিরক্ষা ধ্বংস।`), 0); }
+    dirty = true;
+    floatText(v, '−' + N(30 + hit * 2), '#ffb347');
+    log(L(`Airstrike on ${names[enemy]} in ${v.districtName}: ${hit} villages hit.`, `${v.districtName}-এ ${names[enemy]}-এর ওপর বিমান হামলা: ${hit}টি গ্রামে আঘাত।`), 0, true);
+    $('status').textContent = L(`Airstrike hit ${hit} ${names[enemy]} villages. Their defenses are halved for 3 days.`, `বিমান হামলায় ${names[enemy]}-এর ${hit}টি গ্রামে আঘাত। ৩ দিন তাদের প্রতিরক্ষা অর্ধেক।`);
+    sound('strike');
+  });
 }
 
 // ---------- Missiles ----------
@@ -1246,49 +1254,48 @@ function missileImpact(v, enemy) {
   factions[enemy].troops = Math.max(0, factions[enemy].troops - 60 - hit);
   const b = dbuild[v.district];
   for (const key of Object.keys(b)) if (b[key] === enemy) delete b[key];
-  const [x, y] = center(v);
-  const t = performance.now();
-  effects.push({k: 'blast', x, y, r: MISSILE_RADIUS * cellSize, color: '#ff4d4d', t: t + 600, d: 1100});
+  dirty = true;
   return hit;
 }
 
-function missileTrail(from, v, color, t = performance.now()) {
-  const [x2, y2] = center(v);
-  const [x1, y1] = from ? center(from) : [x2 + 160, y2 - 220];
-  effects.push({k: 'shot', x1, y1, x2, y2, color, t, d: 650});
+function nearestOf(o, v) {
+  let from = null, bd = Infinity;
+  for (const x of villages) {
+    if (x.owner !== o) continue;
+    const d = (x.x - v.x) ** 2 + (x.y - v.y) ** 2;
+    if (d < bd) { bd = d; from = x; }
+  }
+  return from;
 }
 
 function doMissile(v = selected) {
   if (!canMissile(v)) return;
   const enemy = v.owner;
-  let from = null, bd = Infinity;
-  for (const o of villages) {
-    if (o.owner !== 0) continue;
-    const d = (o.x - v.x) ** 2 + (o.y - v.y) ** 2;
-    if (d < bd) { bd = d; from = o; }
-  }
-  missileTrail(from, v, '#ff5a4d');
   mil.units.missile--;
   mil.missileCd = 3;
   stats.missiles = (stats.missiles || 0) + 1;
   const aaa = Math.min(.75, (factions[enemy].units?.launcher || 0) * .25) + (dbuild[v.district].defense === enemy ? .25 : 0);
-  if (Math.random() < aaa) {
-    ring(v, '#8fd3ff', 900, 500);
-    floatText(v, L('Intercepted', 'প্রতিহত'), '#8fd3ff');
-    log(L(`${names[enemy]} shot down your missile over ${v.districtName}.`, `${names[enemy]} ${v.districtName}-এর আকাশে আপনার ক্ষেপণাস্ত্র ভূপাতিত করেছে।`), enemy, true, true);
-    $('status').textContent = L('Your missile was intercepted.', 'আপনার ক্ষেপণাস্ত্র প্রতিহত হয়েছে।');
-    sound('deny');
-    updatePanel();
-    return;
-  }
-  const hit = missileImpact(v, enemy);
-  log(L(`Missile hit ${names[enemy]} in ${v.districtName}: ${hit} villages destroyed.`, `${v.districtName}-এ ${names[enemy]}-এর ওপর ক্ষেপণাস্ত্র: ${hit}টি গ্রাম ধ্বংস।`), 0, true);
-  banner(L('Missile strike', 'ক্ষেপণাস্ত্র হামলা'), '#ff5a4d');
-  $('status').textContent = L(`Missile wiped out ${hit} ${names[enemy]} villages and ${60 + hit} troops.`, `ক্ষেপণাস্ত্রে ${names[enemy]}-এর ${hit}টি গ্রাম ও ${60 + hit} সৈন্য নিশ্চিহ্ন।`);
-  sound('strike');
-  checkEliminations();
-  checkOutcome();
+  const intercepted = Math.random() < aaa;
+  const delay = launchMissile(nearestOf(0, v), v, '#ff5a4d', intercepted);
+  $('status').textContent = L(`Missile launched at ${v.districtName}…`, `${v.districtName}-এর দিকে ক্ষেপণাস্ত্র ছোড়া হলো…`);
+  sound('launch');
   updatePanel();
+  later(delay, () => {
+    if (intercepted) {
+      floatText(v, L('Intercepted', 'প্রতিহত'), '#8fd3ff');
+      log(L(`${names[enemy]} shot down your missile over ${v.districtName}.`, `${names[enemy]} ${v.districtName}-এর আকাশে আপনার ক্ষেপণাস্ত্র ভূপাতিত করেছে।`), enemy, true, true);
+      $('status').textContent = L('Your missile was intercepted.', 'আপনার ক্ষেপণাস্ত্র প্রতিহত হয়েছে।');
+      sound('deny');
+      return;
+    }
+    const hit = missileImpact(v, enemy);
+    log(L(`Missile hit ${names[enemy]} in ${v.districtName}: ${hit} villages destroyed.`, `${v.districtName}-এ ${names[enemy]}-এর ওপর ক্ষেপণাস্ত্র: ${hit}টি গ্রাম ধ্বংস।`), 0, true);
+    banner(L('Missile strike', 'ক্ষেপণাস্ত্র হামলা'), '#ff5a4d');
+    $('status').textContent = L(`Missile wiped out ${hit} ${names[enemy]} villages and ${60 + hit} troops.`, `ক্ষেপণাস্ত্রে ${names[enemy]}-এর ${hit}টি গ্রাম ও ${60 + hit} সৈন্য নিশ্চিহ্ন।`);
+    sound('strike');
+    checkEliminations();
+    checkOutcome();
+  });
 }
 
 // Rivals build in districts they fully hold: cities first, then defense and bases.
@@ -1351,7 +1358,7 @@ function aiMilitary(o, d) {
     if (troops < cost * 3) return false;
     f.troops -= troops;
     if (prey >= 0) factions[prey].troops = Math.max(0, factions[prey].troops - cost / 2);
-    shot(port, v, colors[o]);
+    sail(port, v, o);
     take(v, o);
     launchAttack(o, prey, troops - cost, [v], true, {x: v.x, y: v.y});
     f.navalCd = 10;
@@ -1363,20 +1370,20 @@ function aiMilitary(o, d) {
 
 function aiAirstrike(o, v) {
   const enemy = v.owner;
-  let hit = 0;
-  for (const x of villages) {
-    if (x.owner !== enemy || (x.x - v.x) ** 2 + (x.y - v.y) ** 2 > STRIKE_RADIUS * STRIKE_RADIUS) continue;
-    x.shaken = ticks + 24;
-    hit++;
-  }
-  factions[enemy].troops = Math.max(0, factions[enemy].troops - 30 - hit * 2);
-  if (dbuild[v.district].defense === enemy) delete dbuild[v.district].defense;
-  dirty = true;
-  const [x, y] = center(v);
-  const t = performance.now();
-  effects.push({k: 'shot', x1: x + 140, y1: y - 180, x2: x, y2: y, color: colors[o], t, d: 520});
-  effects.push({k: 'blast', x, y, r: STRIKE_RADIUS * cellSize, color: colors[o], t: t + 480, d: 900});
-  if (enemy === 0) { log(L(`${names[o]} airstrike on ${v.districtName}: ${hit} of your villages weakened.`, `${v.districtName}-এ ${names[o]}-এর বিমান হামলা: আপনার ${hit}টি গ্রাম দুর্বল।`), o, true, true); sound('strike'); }
+  const delay = flyover(airOrigin(o, v), v, colors[o], colors[o]);
+  if (enemy === 0) sound('plane');
+  later(delay, () => {
+    let hit = 0;
+    for (const x of villages) {
+      if (x.owner !== enemy || (x.x - v.x) ** 2 + (x.y - v.y) ** 2 > STRIKE_RADIUS * STRIKE_RADIUS) continue;
+      x.shaken = ticks + 24;
+      hit++;
+    }
+    factions[enemy].troops = Math.max(0, factions[enemy].troops - 30 - hit * 2);
+    if (dbuild[v.district].defense === enemy) delete dbuild[v.district].defense;
+    dirty = true;
+    if (enemy === 0) { log(L(`${names[o]} airstrike on ${v.districtName}: ${hit} of your villages weakened.`, `${v.districtName}-এ ${names[o]}-এর বিমান হামলা: আপনার ${hit}টি গ্রাম দুর্বল।`), o, true, true); sound('strike'); }
+  });
 }
 
 // A rival fires at you; anti-missile launchers may shoot it down.
@@ -1386,24 +1393,24 @@ function aiMissile(o) {
   const cityTargets = mine.filter(v => dbuild[v.district].city === 0);
   const target = cityTargets.length && Math.random() < .5 ? pick(cityTargets) : pick(mine);
   factions[o].units.missile--;
-  let from = null, bd = Infinity;
-  for (const v of villages) {
-    if (v.owner !== o) continue;
-    const d = (v.x - target.x) ** 2 + (v.y - target.y) ** 2;
-    if (d < bd) { bd = d; from = v; }
-  }
-  missileTrail(from, target, colors[o]);
-  if (Math.random() < interceptChance() + (dbuild[target.district].defense === 0 ? .25 : 0)) {
-    stats.intercepted = (stats.intercepted || 0) + 1;
-    ring(target, '#8fd3ff', 900, 500);
-    floatText(target, L('Intercepted', 'প্রতিহত'), '#8fd3ff');
-    log(L('Anti-missile shot down ' + names[o] + '’s missile over ' + target.districtName + '.', 'ক্ষেপণাস্ত্র-প্রতিরোধী ব্যবস্থা ' + target.districtName + '-এর আকাশে ' + names[o] + '-এর ক্ষেপণাস্ত্র ভূপাতিত করেছে।'), 0, true);
-    return;
-  }
-  const hit = missileImpact(target, 0);
-  log(L(`${names[o]} missile hit ${target.districtName}: you lost ${hit} villages.`, `${names[o]}-এর ক্ষেপণাস্ত্র ${target.districtName}-এ আঘাত হেনেছে: আপনি ${hit}টি গ্রাম হারালেন।`), o, true, true);
-  banner(L('Incoming missile hit', 'শত্রুর ক্ষেপণাস্ত্র আঘাত হেনেছে'), colors[o]);
-  sound('lost');
+  const intercepted = Math.random() < interceptChance() + (dbuild[target.district].defense === 0 ? .25 : 0);
+  const delay = launchMissile(nearestOf(o, target), target, colors[o], intercepted);
+  banner(L(`${names[o]} launched a missile!`, `${names[o]} ক্ষেপণাস্ত্র ছুড়েছে!`), colors[o]);
+  sound('launch');
+  later(delay, () => {
+    if (intercepted) {
+      stats.intercepted = (stats.intercepted || 0) + 1;
+      floatText(target, L('Intercepted', 'প্রতিহত'), '#8fd3ff');
+      log(L('Anti-missile shot down ' + names[o] + '’s missile over ' + target.districtName + '.', 'ক্ষেপণাস্ত্র-প্রতিরোধী ব্যবস্থা ' + target.districtName + '-এর আকাশে ' + names[o] + '-এর ক্ষেপণাস্ত্র ভূপাতিত করেছে।'), 0, true);
+      return;
+    }
+    const hit = missileImpact(target, 0);
+    log(L(`${names[o]} missile hit ${target.districtName}: you lost ${hit} villages.`, `${names[o]}-এর ক্ষেপণাস্ত্র ${target.districtName}-এ আঘাত হেনেছে: আপনি ${hit}টি গ্রাম হারালেন।`), o, true, true);
+    banner(L('Incoming missile hit', 'শত্রুর ক্ষেপণাস্ত্র আঘাত হেনেছে'), colors[o]);
+    sound('lost');
+    checkEliminations();
+    checkOutcome();
+  });
 }
 
 // World-level state that later systems (weather, diplomacy) keep; saved with the game.
@@ -1661,7 +1668,8 @@ let actx;
 const tunes = {
   capture: [[520, .06], [780, .08]], lost: [[220, .12], [165, .16]], build: [[440, .07], [660, .07], [880, .12]],
   win: [[523, .14], [659, .14], [784, .14], [1046, .3]], lose: [[311, .22], [233, .34]],
-  start: [[392, .08], [588, .14]], click: [[880, .035]], deny: [[180, .09]], strike: [[140, .08], [90, .25]]
+  start: [[392, .08], [588, .14]], click: [[880, .035]], deny: [[180, .09]], strike: [[140, .08], [90, .25]],
+  launch: [[180, .05], [260, .06], [380, .08], [560, .14]], plane: [[330, .12], [300, .14], [270, .2]]
 };
 function sound(kind) {
   if (!store.sound) return;
@@ -1689,16 +1697,453 @@ function ring(v, color, d = 650, delay = 0) {
   const [x, y] = center(v);
   effects.push({k: 'ring', x, y, color, t: performance.now() + delay, d});
 }
-function shot(from, to, color) {
-  if (!from) { ring(to, color); return; }
-  const [x1, y1] = center(from);
-  const [x2, y2] = center(to);
-  effects.push({k: 'shot', x1, y1, x2, y2, color, t: performance.now(), d: 520});
-  ring(to, color, 650, 480);
-}
 function floatText(v, text, color) {
   const [x, y] = center(v);
   effects.push({k: 'text', x, y, text, color, t: performance.now(), d: 1200});
+}
+
+// ---------- Animated sprites: boats, planes, soldiers, tanks, missiles ----------
+// Strike effects land after the animation; `later` drops them if a new game started meanwhile.
+let gameId = 0;
+function later(ms, fn) {
+  const g = gameId;
+  setTimeout(() => { if (g === gameId && started && !over) { fn(); updatePanel(); } }, ms);
+}
+const parts = [];          // smoke, sparks and wake particles
+let shakeUntil = 0, shakeAmt = 0;
+const pxNow = () => 1 / vt().s;   // world units per screen pixel
+const spriteK = () => clamp(Math.sqrt(view.zoom), 1, 1.8);
+
+// Major rivers as world-space polylines; boats drift along them.
+let riverLines = [], boats = [];
+function buildRiverLines() {
+  riverLines = [];
+  for (const r of GEO.rivers) {
+    if (r.w < 2 || r.pts.length < 4) continue;
+    const n = r.pts.length / 2, xs = new Float32Array(n), ys = new Float32Array(n), cum = new Float32Array(n);
+    let inside = 0;
+    for (let i = 0; i < n; i++) {
+      xs[i] = gx(r.pts[2 * i] / 1000) * cellSize;
+      ys[i] = gy(r.pts[2 * i + 1] / 1000) * cellSize;
+      if (i) cum[i] = cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+      const cx = Math.floor(xs[i] / cellSize), cy = Math.floor(ys[i] / cellSize);
+      if (cx >= 0 && cy >= 0 && cx < W && cy < H && cellDist[cy * W + cx] >= 0) inside++;
+    }
+    if (cum[n - 1] > 20 && inside > n / 3) riverLines.push({xs, ys, cum, len: cum[n - 1]});
+  }
+}
+function ownerAtWorld(x, y) {
+  const cx = Math.floor(x / cellSize), cy = Math.floor(y / cellSize);
+  if (cx < 0 || cy < 0 || cx >= W || cy >= H) return -2;
+  const id = villageAt[cy * W + cx];
+  return id < 0 ? -2 : villages[id].owner;
+}
+function along(b) {
+  const line = riverLines[b.li], cum = line.cum;
+  let i = b.i;
+  while (i < cum.length - 2 && cum[i + 1] < b.s) i++;
+  while (i > 0 && cum[i] > b.s) i--;
+  b.i = i;
+  const f = (b.s - cum[i]) / (cum[i + 1] - cum[i] || 1);
+  b.x = line.xs[i] + (line.xs[i + 1] - line.xs[i]) * f;
+  b.y = line.ys[i] + (line.ys[i + 1] - line.ys[i]) * f;
+  b.a = Math.atan2(line.ys[i + 1] - line.ys[i], line.xs[i + 1] - line.xs[i]);
+}
+function spawnBoat(owner) {
+  for (let t = 0; t < 40; t++) {
+    const li = Math.floor(Math.random() * riverLines.length);
+    const b = {li, s: Math.random() * riverLines[li].len, i: 0, dir: Math.random() < .5 ? 1 : -1, owner,
+      v: (owner < 0 ? .003 : .006) * (.6 + Math.random() * .8), bob: Math.random() * 6};
+    along(b);
+    const o = ownerAtWorld(b.x, b.y);
+    if (o === -2 || (owner >= 0 && o !== owner)) continue;
+    return b;
+  }
+  return null;
+}
+let boatCheck = 0;
+function updateBoats(now, dt) {
+  if (!riverLines.length) return;
+  const fishing = Math.min(36, Math.round(riverLines.length * .2) + 8);
+  let have = 0;
+  for (const b of boats) if (b.owner < 0) have++;
+  for (; have < fishing; have++) { const b = spawnBoat(-1); if (!b) break; boats.push(b); }
+  if (now - boatCheck > 1000 && started && factions) {
+    boatCheck = now;
+    // Navy patrols: each faction's gunboats and frigates sail rivers inside its own land.
+    boats = boats.filter(b => b.owner < 0 || ownerAtWorld(b.x, b.y) === b.owner);
+    for (let o = 0; o < names.length; o++) {
+      const u = o === 0 ? mil.units : factions[o].units || {};
+      const want = owned[o] ? Math.min(6, (u.gunboat || 0) + (u.frigate || 0)) : 0;
+      let n = boats.filter(b => b.owner === o).length;
+      while (n > want) { boats.splice(boats.findIndex(b => b.owner === o), 1); n--; }
+      for (; n < want; n++) { const b = spawnBoat(o); if (!b) break; boats.push(b); }
+    }
+  }
+  for (const b of boats) {
+    b.s += b.dir * b.v * dt;
+    const len = riverLines[b.li].len;
+    if (b.s < 0) { b.s = 0; b.dir = 1; } else if (b.s > len) { b.s = len; b.dir = -1; }
+    along(b);
+  }
+}
+
+function drawBoat(x, y, head, owner, L, now, bob = 0) {
+  const w = L * .38;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(head + Math.sin(now / 500 + bob) * .06);
+  ctx.strokeStyle = 'rgba(225, 242, 255, .5)';
+  ctx.lineWidth = L * .07;
+  ctx.beginPath();
+  ctx.moveTo(-L * .45, -w * .35); ctx.lineTo(-L * 1.2, -w * 1.1);
+  ctx.moveTo(-L * .45, w * .35); ctx.lineTo(-L * 1.2, w * 1.1);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(L * .55, 0);
+  ctx.quadraticCurveTo(L * .2, -w * .65, -L * .45, -w * .5);
+  ctx.lineTo(-L * .45, w * .5);
+  ctx.quadraticCurveTo(L * .2, w * .65, L * .55, 0);
+  ctx.closePath();
+  ctx.fillStyle = owner < 0 ? '#8a5a35' : '#56636b';
+  ctx.fill();
+  ctx.lineWidth = L * .08;
+  ctx.strokeStyle = 'rgba(8, 22, 24, .85)';
+  ctx.stroke();
+  if (owner < 0) {
+    ctx.fillStyle = '#e9d9b0';  // the woven roof of a country boat
+    ctx.fillRect(-L * .25, -w * .32, L * .4, w * .64);
+  } else {
+    ctx.fillStyle = colors[owner];
+    ctx.fillRect(-L * .3, -w * .32, L * .42, w * .64);
+    ctx.fillStyle = '#dfe7ea';
+    ctx.fillRect(L * .12, -L * .04, L * .32, L * .08);  // deck gun
+  }
+  ctx.restore();
+}
+
+const PLANE = [[.6, 0], [.15, -.08], [-.05, -.55], [-.2, -.55], [-.15, -.08], [-.42, -.07], [-.55, -.3], [-.63, -.3], [-.6, 0]];
+function drawPlane(x, y, ang, color, L, shadow = true) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (shadow) {
+    ctx.fillStyle = 'rgba(0, 0, 0, .28)';
+    ctx.beginPath();
+    ctx.ellipse(L * .5, L * .9, L * .45, L * .2, ang, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.rotate(ang);
+  ctx.beginPath();
+  PLANE.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a * L, b * L));
+  for (let i = PLANE.length - 2; i > 0; i--) ctx.lineTo(PLANE[i][0] * L, -PLANE[i][1] * L);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = L * .07;
+  ctx.strokeStyle = 'rgba(8, 22, 24, .9)';
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 255, 255, .75)';
+  ctx.fillRect(L * .18, -L * .03, L * .22, L * .06);  // canopy
+  ctx.restore();
+}
+
+function drawSoldier(x, y, color, sz, step) {
+  ctx.save();
+  ctx.translate(x, y);
+  const l = Math.sin(step) * sz * .25;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(8, 22, 24, .9)';
+  ctx.lineWidth = sz * .2;
+  ctx.beginPath();
+  ctx.moveTo(0, sz * .2); ctx.lineTo(-l, sz * .75);
+  ctx.moveTo(0, sz * .2); ctx.lineTo(l, sz * .75);
+  ctx.stroke();
+  ctx.strokeStyle = '#3c4a3f';
+  ctx.lineWidth = sz * .11;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = 'rgba(8, 22, 24, .9)';
+  ctx.lineWidth = sz * .1;
+  ctx.beginPath(); ctx.ellipse(0, 0, sz * .24, sz * .33, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e8cfa8';
+  ctx.beginPath(); ctx.arc(0, -sz * .5, sz * .17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4b5b3c';  // helmet
+  ctx.beginPath(); ctx.arc(0, -sz * .55, sz * .2, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = '#2b2b2b';
+  ctx.lineWidth = sz * .09;
+  ctx.beginPath(); ctx.moveTo(sz * .18, sz * .15); ctx.lineTo(sz * .42, -sz * .6); ctx.stroke();  // rifle
+  ctx.restore();
+}
+
+function drawTank(x, y, ang, color, L) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.fillStyle = '#2d3330';
+  ctx.fillRect(-L * .5, -L * .34, L, L * .68);  // tracks
+  ctx.fillStyle = color;
+  ctx.strokeStyle = 'rgba(8, 22, 24, .9)';
+  ctx.lineWidth = L * .07;
+  ctx.fillRect(-L * .42, -L * .24, L * .84, L * .48);
+  ctx.strokeRect(-L * .42, -L * .24, L * .84, L * .48);
+  ctx.beginPath(); ctx.arc(-L * .05, 0, L * .19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#2b2b2b';
+  ctx.lineWidth = L * .09;
+  ctx.beginPath(); ctx.moveTo(L * .1, 0); ctx.lineTo(L * .68, 0); ctx.stroke();
+  ctx.restore();
+}
+
+function drawRocket(x, y, ang, color, L) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  const f = .7 + Math.random() * .6;
+  ctx.fillStyle = 'rgba(255, 140, 50, .9)';
+  ctx.beginPath(); ctx.moveTo(-L * .42, -L * .12); ctx.lineTo(-L * (.45 + .75 * f), 0); ctx.lineTo(-L * .42, L * .12); ctx.fill();
+  ctx.fillStyle = '#fff2a8';
+  ctx.beginPath(); ctx.moveTo(-L * .42, -L * .06); ctx.lineTo(-L * (.45 + .4 * f), 0); ctx.lineTo(-L * .42, L * .06); ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(-L * .42, -L * .1); ctx.lineTo(-L * .25, -L * .1); ctx.lineTo(-L * .48, -L * .3); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-L * .42, L * .1); ctx.lineTo(-L * .25, L * .1); ctx.lineTo(-L * .48, L * .3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e8ecef';
+  ctx.strokeStyle = 'rgba(8, 22, 24, .85)';
+  ctx.lineWidth = L * .05;
+  ctx.beginPath(); ctx.rect(-L * .42, -L * .1, L * .72, L * .2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(L * .3, -L * .1); ctx.lineTo(L * .56, 0); ctx.lineTo(L * .3, L * .1); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+// Particles: `vx`/`vy` and radii are in screen pixels, so they look the same at any zoom.
+function particle(p) { if (parts.length < 900) parts.push(p); }
+function drawParts(now, dt, px) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const q = parts[i];
+    const p = (now - q.t) / q.d;
+    if (p >= 1) { parts.splice(i, 1); continue; }
+    if (p < 0) continue;
+    q.x += q.vx * dt * px;
+    q.y += q.vy * dt * px;
+    if (q.k === 'spark') { q.vx *= .97; q.vy = q.vy * .97 + .0004 * dt; }
+    ctx.beginPath();
+    if (q.k === 'spark') {
+      ctx.arc(q.x, q.y, Math.max(.3, q.r * (1 - p)) * px, 0, Math.PI * 2);
+      ctx.fillStyle = q.c;
+      ctx.globalAlpha = 1 - p;
+    } else {
+      ctx.arc(q.x, q.y, (q.r + p * q.g) * px, 0, Math.PI * 2);
+      ctx.fillStyle = `rgb(${q.c})`;
+      ctx.globalAlpha = (1 - p) * q.a;
+    }
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function boom(x, y, r, color = '#ff8a3d', big = false, delay = 0) {
+  effects.push({k: 'boom', x, y, r, color, big, t: performance.now() + delay, d: big ? 1300 : 750});
+}
+
+// Bombers cross the target in formation; returns ms until the bombs land.
+function airOrigin(o, v) {
+  let best = null, bd = Infinity;
+  for (const [k, b] of dbuild.entries()) {
+    const c = dinfo[k].center;
+    if (b.airport !== o || !c) continue;
+    const d = (c.x - v.x) ** 2 + (c.y - v.y) ** 2;
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best || nearestOf(o, v);
+}
+function flyover(from, v, color, fire) {
+  const [tx, ty] = center(v);
+  const [fx, fy] = from ? center(from) : [tx - 1, ty + 1];
+  let ux = tx - fx, uy = ty - fy;
+  const len = Math.hypot(ux, uy) || 1;
+  ux /= len; uy /= len;
+  if (!from || len < 1) { ux = .8; uy = -.6; }
+  const d = 1800;
+  effects.push({k: 'planes', tx, ty, ux, uy, dist: 320 * pxNow(), color, fire, t: performance.now(), d});
+  return d / 2;
+}
+
+// Soldiers (and a tank, if the side has any) march from the nearest friendly village to the target.
+function march(o, v) {
+  const from = nearestOf(o, v);
+  if (!from) return;
+  const [x2, y2] = center(v);
+  let [x1, y1] = center(from);
+  const px = pxNow(), min = 60 * px;
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+  if (len < min) {
+    const ux = len ? dx / len : 1, uy = len ? dy / len : 0;
+    x1 = x2 - ux * min; y1 = y2 - uy * min;
+  }
+  const tanks = o === 0 ? mil.units.tank : factions[o].units?.tank || 0;
+  effects.push({k: 'march', x1, y1, x2, y2, color: colors[o], tank: tanks > 0, n: 5, t: performance.now(), d: 1500});
+}
+
+// A gunboat carries the landing force to the beach.
+function sail(from, to, o) {
+  const [x2, y2] = center(to);
+  const [x1, y1] = from ? center(from) : [x2 - 60 * pxNow(), y2 + 30 * pxNow()];
+  effects.push({k: 'sail', x1, y1, x2, y2, owner: o, t: performance.now(), d: 1000});
+  ring(to, colors[o], 650, 950);
+}
+
+// A ballistic missile on an arc. If intercepted, a counter-missile rises to meet it.
+// Returns ms until impact (or interception).
+function launchMissile(from, to, color, intercepted) {
+  const [x2, y2] = center(to);
+  const px = pxNow();
+  const [x1, y1] = from ? center(from) : [x2 + 160 * px, y2 - 220 * px];
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const d = clamp(1300 + dist / px * 1.6, 1500, 2600);
+  const h = Math.max(70 * px, dist * .5);
+  const t = performance.now();
+  const cut = intercepted ? .82 : 0;
+  effects.push({k: 'missile', x1, y1, x2, y2, h, color, t, d, cut, big: true, r: MISSILE_RADIUS * cellSize});
+  effects.push({k: 'ring', x: x1, y: y1, color: '#ffd27a', t, d: 600});
+  if (intercepted) {
+    const [mx, my] = bez(x1, y1, x2, y2, h, cut);
+    effects.push({k: 'missile', x1: x2 - 14 * px, y1: y2 + 10 * px, x2: mx, y2: my, h: 10 * px, color: '#8fd3ff', t: t + d * cut - 650, d: 650, small: true});
+  }
+  return intercepted ? d * cut : d;
+}
+function bez(x1, y1, x2, y2, h, q) {
+  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 - h;
+  return [(1 - q) ** 2 * x1 + 2 * (1 - q) * q * cx + q * q * x2, (1 - q) ** 2 * y1 + 2 * (1 - q) * q * cy + q * q * y2,
+    Math.atan2(2 * (1 - q) * (cy - y1) + 2 * q * (y2 - cy), 2 * (1 - q) * (cx - x1) + 2 * q * (x2 - cx))];
+}
+
+// Ambient units: fighter patrols over air bases, and a soldier at the head of every front you're in.
+function drawUnits(now, px) {
+  const k = spriteK();
+  for (const [d, b] of dbuild.entries()) {
+    const o = b.airport;
+    if (o === undefined || !dinfo[d].center) continue;
+    const u = o === 0 ? mil.units : factions[o].units;
+    if (!u || !(u.fighter > 0 || u.bomber > 0)) continue;
+    const [cx, cy] = center(dinfo[d].center);
+    const a = now / 1500 + d * 1.7, R = 24 * px * k;
+    drawPlane(cx + Math.cos(a) * R, cy + Math.sin(a) * R, a + Math.PI / 2, colors[o], 10 * px * k);
+  }
+  ctx.textAlign = 'center';
+  for (const a of attacks) {
+    if ((a.attacker !== 0 && a.target !== 0) || !a.head) continue;
+    const [tx, ty] = center(a.head);
+    if (a.hx === undefined) { a.hx = tx; a.hy = ty; }
+    a.hx += (tx - a.hx) * .1;
+    a.hy += (ty - a.hy) * .1;
+    const sz = 9 * px * k;
+    drawSoldier(a.hx - sz * .4, a.hy - sz * .9, colors[a.attacker], sz, now / 110);
+    drawSoldier(a.hx + sz * .5, a.hy - sz * .7, colors[a.attacker], sz * .9, now / 110 + 2);
+    ctx.font = `700 ${9 * px}px "JetBrains Mono", "Hind Siliguri", monospace`;
+    ctx.lineWidth = 3 * px;
+    ctx.strokeStyle = 'rgba(8, 22, 24, .9)';
+    ctx.fillStyle = colors[a.attacker];
+    const label = fmtShort(a.troops);
+    ctx.strokeText(label, a.hx, a.hy + sz * .55);
+    ctx.fillText(label, a.hx, a.hy + sz * .55);
+  }
+  ctx.textAlign = 'start';
+}
+
+// Draw one animated effect of the new kinds. Returns true if it handled `e`.
+function drawAnim(e, p, now, px) {
+  const k = spriteK();
+  if (e.k === 'planes') {
+    ctx.globalAlpha = p < .08 ? p / .08 : p > .92 ? (1 - p) / .08 : 1;
+    const ang = Math.atan2(e.uy, e.ux), off = (p * 2 - 1) * e.dist, L = 13 * px * k;
+    for (let j = 0; j < 3; j++) {
+      const back = j ? 15 * px * k : 0, side = j === 1 ? -14 * px * k : j === 2 ? 14 * px * k : 0;
+      drawPlane(e.tx + e.ux * (off - back) - e.uy * side, e.ty + e.uy * (off - back) + e.ux * side, ang, e.color, L);
+    }
+    ctx.globalAlpha = 1;
+    if (p > .44 && !e.dropped) {
+      e.dropped = true;
+      const R = STRIKE_RADIUS * cellSize;
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R * .8;
+        boom(e.tx + Math.cos(a) * r, e.ty + Math.sin(a) * r, R * .3, e.fire, false, 60 + i * 90);
+      }
+      effects.push({k: 'blast', x: e.tx, y: e.ty, r: R, color: e.fire, t: now + 100, d: 900});
+    }
+    return true;
+  }
+  if (e.k === 'march') {
+    const head = Math.atan2(e.y2 - e.y1, e.x2 - e.x1);
+    ctx.globalAlpha = p > .85 ? (1 - p) / .15 : 1;
+    for (let j = e.n - 1; j >= 0; j--) {
+      const q = clamp(p * 1.35 - j * .08, 0, 1);
+      if (q <= 0) continue;
+      const lat = j ? (j % 2 ? 1 : -1) * 5 * px * k : 0;
+      const x = e.x1 + (e.x2 - e.x1) * q - Math.sin(head) * lat, y = e.y1 + (e.y2 - e.y1) * q + Math.cos(head) * lat;
+      if (j === 0 && e.tank) drawTank(x, y, head, e.color, 12 * px * k);
+      else drawSoldier(x, y, e.color, 8 * px * k, now / 80 + j * 1.7);
+      if (q < 1 && Math.random() < .25) particle({k: 'smoke', x, y: y + 4 * px * k, vx: 0, vy: -.004, r: 1.5, g: 3, c: '190, 170, 130', a: .45, t: now, d: 500});
+    }
+    ctx.globalAlpha = 1;
+    return true;
+  }
+  if (e.k === 'sail') {
+    const q = 1 - (1 - p) ** 2;
+    const x = e.x1 + (e.x2 - e.x1) * q, y = e.y1 + (e.y2 - e.y1) * q;
+    if (p < .95) particle({k: 'smoke', x, y, vx: 0, vy: 0, r: 1.5, g: 4, c: '235, 245, 255', a: .6, t: now, d: 700});
+    drawBoat(x, y, Math.atan2(e.y2 - e.y1, e.x2 - e.x1), e.owner, 15 * px * k, now);
+    return true;
+  }
+  if (e.k === 'missile') {
+    if (e.cut && p >= e.cut) {
+      if (!e.burst) {
+        e.burst = true;
+        const [bx, by] = bez(e.x1, e.y1, e.x2, e.y2, e.h, e.cut);
+        boom(bx, by, 18 * px, '#bfe6ff');
+        sound('deny');
+      }
+      return true;
+    }
+    const q = e.small ? 1 - (1 - p) ** 2 : p;
+    const [x, y, ang] = bez(e.x1, e.y1, e.x2, e.y2, e.h, q);
+    const L = (e.small ? 10 : 16) * px * k;
+    particle({k: 'smoke', x: x - Math.cos(ang) * L * .5, y: y - Math.sin(ang) * L * .5, vx: (Math.random() - .5) * .01, vy: -.006,
+      r: e.small ? 1.2 : 2, g: e.small ? 4 : 8, c: '215, 215, 215', a: .55, t: now, d: e.small ? 600 : 1100});
+    drawRocket(x, y, ang, e.color, L);
+    if (!e.small && !e.cut) e.end = () => { boom(e.x2, e.y2, e.r, '#ff5a3d', true); };
+    return true;
+  }
+  if (e.k === 'boom') {
+    if (!e.spawned) {
+      e.spawned = true;
+      const n = e.big ? 28 : 7, sp = e.big ? .2 : .08;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, v = sp * (.3 + Math.random());
+        particle({k: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .03, r: e.big ? 2.6 : 1.6, c: Math.random() < .5 ? '#ffd27a' : '#ff7a3d', t: now, d: 600 + Math.random() * 500});
+      }
+      for (let i = 0; i < (e.big ? 12 : 3); i++) {
+        particle({k: 'smoke', x: e.x + (Math.random() - .5) * e.r, y: e.y + (Math.random() - .5) * e.r, vx: (Math.random() - .5) * .02, vy: -.012,
+          r: e.big ? 6 : 3, g: e.big ? 22 : 8, c: '70, 66, 62', a: .55, t: now + 150, d: 1800 + Math.random() * 700});
+      }
+      if (e.big && !reduceMotion) { shakeUntil = now + 450; shakeAmt = 6; }
+    }
+    const r = e.r * (.25 + .75 * (1 - (1 - p) ** 3));
+    const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, Math.max(r, .01));
+    g.addColorStop(0, 'rgba(255, 250, 220, 1)');
+    g.addColorStop(.35, e.color);
+    g.addColorStop(1, 'rgba(255, 60, 20, 0)');
+    ctx.globalAlpha = (1 - p) ** 1.5;
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI * 2); ctx.fill();
+    if (e.big) {
+      ctx.globalAlpha = (1 - p) * .8;
+      ctx.strokeStyle = '#fff4d6';
+      ctx.lineWidth = 2.5 * px;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.6 * Math.sqrt(p), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    return true;
+  }
+  return false;
 }
 
 // ---------- View (zoom & pan) ----------
@@ -1799,8 +2244,11 @@ function unusedShield(x, y, r) {
   ctx.closePath();
 }
 
+let lastFrame = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  const dt = Math.min(64, now - (lastFrame || now));
+  lastFrame = now;
   const k = reduceMotion ? 1 : .22;
   view.zoom += (view.tz - view.zoom) * k;
   view.x += (view.tx - view.x) * k;
@@ -1815,7 +2263,9 @@ function frame(now) {
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+  let jx = 0, jy = 0;
+  if (now < shakeUntil) { const m = shakeAmt * (shakeUntil - now) / 450; jx = (Math.random() - .5) * m; jy = (Math.random() - .5) * m; }
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (ox + jx), dpr * (oy + jy));
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
@@ -1856,6 +2306,9 @@ function frame(now) {
     ctx.lineWidth = r.w * .35 * rz * px;
     ctx.stroke(r.p);
   }
+  updateBoats(now, dt);
+  const bk = 12 * px * spriteK();
+  for (const b of boats) drawBoat(b.x, b.y, b.a + (b.dir < 0 ? Math.PI : 0), b.owner, b.owner < 0 ? bk : bk * 1.4, now, b.bob);
   ctx.restore();
 
   ctx.strokeStyle = 'rgba(12, 30, 24, .42)';
@@ -2012,12 +2465,15 @@ function frame(now) {
     ctx.textAlign = 'start';
   }
 
+  drawUnits(now, px);
+
   // Effects
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i];
     const p = (now - e.t) / e.d;
-    if (p >= 1) { effects.splice(i, 1); continue; }
+    if (p >= 1) { e.end?.(); effects.splice(i, 1); continue; }
     if (p < 0) continue;
+    if (drawAnim(e, p, now, px)) continue;
     if (e.k === 'shot') {
       const dx = e.x2 - e.x1, dy = e.y2 - e.y1;
       const mx = (e.x1 + e.x2) / 2 - dy * .3, my = (e.y1 + e.y2) / 2 + dx * .3;
@@ -2076,6 +2532,7 @@ function frame(now) {
     }
     ctx.globalAlpha = 1;
   }
+  drawParts(now, dt, px);
   drawMinimap();
   $('zlevel').textContent = N(view.zoom < 10 ? view.zoom.toFixed(1) : Math.round(view.zoom)) + '×';
 }
