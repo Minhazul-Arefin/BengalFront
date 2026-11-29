@@ -14,8 +14,8 @@
   --line-strong: rgba(150, 210, 185, .28);
   --water: #0b2530;
   --radius: 16px;
-  --display: 'Space Grotesk', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --display: 'Space Grotesk', 'Hind Siliguri', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', 'Hind Siliguri', ui-monospace, monospace;
   font: 15px/1.45 var(--display);
 }
 * { box-sizing: border-box; }
@@ -103,7 +103,7 @@ canvas#map {
 canvas#map.grabbing { cursor: grabbing; }
 .map-heading { position: absolute; top: 18px; left: 20px; pointer-events: none; text-shadow: 0 2px 14px #041318; }
 .map-heading span { color: #9fd0c4; font: 700 10px var(--mono); letter-spacing: .22em; }
-.map-heading h2 { font: 600 clamp(24px, 3vw, 40px)/1.05 Georgia, serif; letter-spacing: -.01em; }
+.map-heading h2 { font: 600 clamp(24px, 3vw, 40px)/1.05 Georgia, 'Hind Siliguri', serif; letter-spacing: -.01em; }
 
 .map-tools { position: absolute; top: 16px; right: 16px; display: grid; justify-items: center; gap: 12px; }
 .compass { display: grid; justify-items: center; gap: 3px; color: #c1d9d0; pointer-events: none; }
@@ -493,3 +493,8 @@ footer { margin-top: 10px; }
 .dip.war { color: var(--danger); border-color: rgba(255, 122, 112, .35); margin-left: 6px; }
 .forcesline .peace { margin-left: auto; color: #bfe0ff; }
 .forcesline .refused { margin-left: auto; color: var(--faint); }
+
+/* Language toggle and Bangla text: Bengali script needs no letter-spacing and a little more line height */
+.langbtn { font: 600 13px/1 'Hind Siliguri', var(--display); padding: 6px 12px; }
+html[lang="bn"] * { letter-spacing: 0 !important; }
+html[lang="bn"] body { line-height: 1.55; }
