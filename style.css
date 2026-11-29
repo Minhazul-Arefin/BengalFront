@@ -533,3 +533,9 @@ canvas.aiming { cursor: crosshair; }
 .howstrike ol { margin: 8px 0 6px 18px; padding: 0; }
 .howstrike li, .howstrike p { margin: 4px 0; line-height: 1.45; }
 .howstrike b { color: #e6f3ec; }
+
+/* Auto-conquer switch */
+.autotoggle { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.autotoggle input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.autotoggle b { display: block; font-size: 13px; }
+.autotoggle small { display: block; font-size: 11px; color: var(--muted); }

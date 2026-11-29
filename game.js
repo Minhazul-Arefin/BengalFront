@@ -815,6 +815,7 @@ function mapTexts() {
 
 // ---------- Game state ----------
 let conquerAll = false;
+let autoConquer = false; // spare troops take neighbouring upazilas on their own
 let canKeep = false; // won, but villages remain: the player may keep playing
 let mil, attacks = [], owned = [];
 let wonders = [];  // per district: 1 once its wonder is built
@@ -851,6 +852,7 @@ function reset() {
   stats = {captured: 0, lost: 0, peak: 0, built: 0, forts: 0, repelled: 0, strikes: 0, landings: 0};
   mil = {units: Object.fromEntries(Object.keys(UNITS).map(k => [k, 0])), queue: Object.fromEntries(BRANCHES.map(([b]) => [b, []])), airCd: 0, navalCd: 0, missileCd: 0};
   conquerAll = canKeep = false;
+  autoConquer = difficulty === 'easy';
   if (typeof setAim === 'function') setAim(null);
   gameId++;
   boats = [];
@@ -1119,6 +1121,7 @@ function advance(a) {
 function endAttack(a, recalled) {
   attacks = attacks.filter(x => x !== a);
   factions[a.attacker].troops += Math.max(0, a.troops);
+  if (a.attacker === 0 && a.auto && !recalled) return;
   if (a.attacker === 0) {
     const area = a.zone != null ? areaName('z', a.zone) : a.district != null ? areaName('d', a.district) : null;
     const what = area || ownerName(a.target);
@@ -1236,6 +1239,7 @@ function step() {
       aiTurn(o, d);
       faction.cooldown = d.cd[0] + Math.floor(Math.random() * d.cd[1]);
     });
+    if (autoConquer && ticks % 4 === 0) autoTick();
     for (const a of [...attacks]) advance(a);
     trainTick();
     weatherTick();
@@ -1244,6 +1248,39 @@ function step() {
     checkOutcome();
   }
   updatePanel();
+}
+
+// Auto-conquer: keep several automatic orders going (more as your army grows), each taking a whole neighbouring upazila.
+// Neutral land first, then the rival upazila with the fewest villages left; a reserve stays home.
+function autoTick() {
+  if (!active() || !owned[0]) return;
+  if (dirty) refreshLists();
+  const running = attacks.filter(a => a.attacker === 0 && a.auto);
+  const maxFronts = clamp(Math.floor(factions[0].troops / 1500) + 3, 3, 12);
+  if (running.length >= maxFronts) return;
+  const cap = troopCap(standings()[0]);
+  const reserve = Math.max(80, cap * .25);
+  let spare = factions[0].troops - reserve;
+  if (spare < 30) return;
+  const N7 = names.length;
+  const options = [];
+  for (const z of borderZones) {
+    if (zsecured(z, 0) || attacks.some(a => a.attacker === 0 && a.zone === z)) continue;
+    let rival = 0;
+    for (let o = 1; o < N7; o++) rival += zoneOwn[z * N7 + o];
+    options.push({z, left: zinfo[z].total - zoneOwn[z * N7], rival});
+  }
+  options.sort((a, b) => (a.rival > 0) - (b.rival > 0) || a.left - b.left);
+  for (const {z} of options.slice(0, maxFronts - running.length)) {
+    const need = areaEstimate('z', z);
+    const send = Math.min(spare, Math.max(25, Math.ceil(need * 1.1)));
+    if (send < 25 || send < need * .5) break;
+    const c = zinfo[z].center;
+    const a = launchAttack(0, null, send, null, false, c ? {x: c.x, y: c.y} : null, null, z);
+    if (!a) continue;
+    a.auto = true;
+    spare -= send;
+  }
 }
 
 function recordHistory() {
@@ -1899,7 +1936,7 @@ function snapshot() {
   const own = new Uint8Array(villages.length);
   villages.forEach((v, i) => { own[i] = v.owner + 1; });
   return {
-    v: 2, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll,
+    v: 2, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll, autoConquer,
     factions: fac, owners: toB64(own), zbuild, wonders, mil, stats, history, logs: logs.slice(0, 40),
     eliminated: [...eliminated], shaken: villages.filter(v => v.shaken > ticks).map(v => [v.id, v.shaken]),
     world: worldState(), savedAt: Date.now(),
@@ -1929,7 +1966,7 @@ function resumeGame() {
     if (v.owner >= 0) { owned[v.owner]++; distOwn[v.district * NF + v.owner]++; zoneOwn[v.zone * NF + v.owner]++; }
   });
   for (const [id, until] of s.shaken) villages[id].shaken = until;
-  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll;
+  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll; autoConquer = s.autoConquer ?? s.difficulty === 'easy';
   if (s.wonders) wonders = s.wonders;
   if (s.zbuild) zbuild = s.zbuild;
   else (s.dbuild || []).forEach((b, k) => { const c = dinfo[k]?.center; if (c) Object.assign(zbuild[c.zone], b); });
@@ -3125,6 +3162,9 @@ function updatePanel() {
       <span class="bar"><i style="width:${held / max * 100}%;background:${colors[owner]}"></i></span><b>${fmt(held)}</b>
       <small class="forcesline">${forceLine(owner)}${dipButton(owner)}</small></div>`).join('');
 
+  $('auto').checked = autoConquer;
+  $('autoinfo').textContent = !autoConquer ? L('Off — you choose every target', 'বন্ধ — প্রতিটি লক্ষ্য আপনি বাছবেন')
+    : L(`On — ${attacks.filter(a => a.attacker === 0 && a.auto).length} automatic fronts · keeps ¼ of your troops home`, `চালু — ${attacks.filter(a => a.attacker === 0 && a.auto).length}টি স্বয়ংক্রিয় ফ্রন্ট · ¼ সৈন্য ঘরে থাকে`);
   const p = Number($('power').value);
   $('percent').textContent = N(p) + '%';
   document.querySelectorAll('.presets button').forEach(b => b.classList.toggle('on', Number(b.dataset.p) === p));
@@ -3148,7 +3188,11 @@ function updatePanel() {
   const mineAtt = attacks.filter(a => a.attacker === 0);
   updateConquer();
   const incoming = attacks.filter(a => a.target === 0);
-  $('fronts').innerHTML = mineAtt.map((a, i) => `<div class="front"><i class="dot" style="background:${a.district != null ? '#fff0aa' : a.target < 0 ? '#aebf93' : colors[a.target]}"></i>
+  // Automatic fronts fold into one summary row; manual ones keep their own rows (indices stay aligned for recall).
+  const autoAtt = mineAtt.filter(a => a.auto);
+  $('fronts').innerHTML = (autoAtt.length ? `<div class="front auto"><i class="dot" style="background:${colors[0]}"></i>
+      <span>⟳ ${L(`Auto-conquer · ${autoAtt.length} fronts`, `স্বয়ংক্রিয় দখল · ${autoAtt.length}টি ফ্রন্ট`)}</span><b>${fmt(autoAtt.reduce((t, a) => t + a.troops, 0))}</b><small>+${fmt(autoAtt.reduce((t, a) => t + a.taken, 0))}</small><span></span></div>` : '')
+    + mineAtt.map((a, i) => a.auto ? '' : `<div class="front"><i class="dot" style="background:${a.district != null ? '#fff0aa' : a.target < 0 ? '#aebf93' : colors[a.target]}"></i>
       <span>→ ${esc(a.zone != null ? zinfo[a.zone].name : a.district != null ? dinfo[a.district].name : ownerName(a.target))}</span><b>${fmt(a.troops)}</b><small>+${fmt(a.taken)}</small><button data-recall="${i}" title="${L('Recall troops', 'সৈন্য ফেরান')}">✕</button></div>`).join('')
     + incoming.map(a => `<div class="front bad"><i class="dot" style="background:${colors[a.attacker]}"></i>
       <span>← ${names[a.attacker]}</span><b>${fmt(a.troops)}</b><small>−${fmt(a.taken)}</small></div>`).join('');
@@ -3512,6 +3556,11 @@ $('fronts').addEventListener('pointerdown', e => {
   if (b) recall(Number(b.dataset.recall));
 });
 $('power').oninput = updatePanel;
+$('auto').onchange = () => {
+  autoConquer = $('auto').checked;
+  $('status').textContent = autoConquer ? L('Auto-conquer on: spare troops will take neighbouring upazilas.', 'স্বয়ংক্রিয় দখল চালু: বাড়তি সৈন্য আশপাশের উপজেলা দখল করবে।') : L('Auto-conquer off.', 'স্বয়ংক্রিয় দখল বন্ধ।');
+  updatePanel();
+};
 document.querySelectorAll('.presets button').forEach(b => { b.onclick = () => setPower(b.dataset.p); });
 $('pause').onclick = () => togglePause();
 $('pause2').onclick = () => togglePause();
