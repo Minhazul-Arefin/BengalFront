@@ -816,6 +816,7 @@ function mapTexts() {
 // ---------- Game state ----------
 let conquerAll = false;
 let autoConquer = false; // spare troops take neighbouring upazilas on their own
+let freePlay = false; // after a victory: the game runs on with no goal, so you can keep building and training
 let canKeep = false; // won, but villages remain: the player may keep playing
 let mil, attacks = [], owned = [];
 let wonders = [];  // per district: 1 once its wonder is built
@@ -851,7 +852,7 @@ function reset() {
   ticks = 0;
   stats = {captured: 0, lost: 0, peak: 0, built: 0, forts: 0, repelled: 0, strikes: 0, landings: 0};
   mil = {units: Object.fromEntries(Object.keys(UNITS).map(k => [k, 0])), queue: Object.fromEntries(BRANCHES.map(([b]) => [b, []])), airCd: 0, navalCd: 0, missileCd: 0};
-  conquerAll = canKeep = false;
+  conquerAll = canKeep = freePlay = false;
   autoConquer = difficulty === 'easy';
   if (typeof setAim === 'function') setAim(null);
   gameId++;
@@ -1146,6 +1147,12 @@ function checkOutcome() {
   if (over) return;
   const held = owned[0];
   stats.peak = Math.max(stats.peak, held);
+  if (freePlay) {
+    if (held) return;
+    over = true;
+    endGame(false);
+    return;
+  }
   if (conquerAll) {
     if (held && held < villages.length) return;
     over = true;
@@ -1156,6 +1163,18 @@ function checkOutcome() {
   if (held && held < villages.length * .75 && rivalsAlive) return;
   over = true;
   endGame(!!held);
+}
+
+function keepBuilding() {
+  if (!over || !owned[0]) return;
+  freePlay = true;
+  canKeep = over = paused = false;
+  $('end').hidden = true;
+  banner(L('Free play', 'মুক্ত খেলা'), colors[0]);
+  log(L('Free play: the campaign is won. Keep building, training and conquering as long as you like.', 'মুক্ত খেলা: অভিযান জয় হয়েছে। যত খুশি নির্মাণ, প্রশিক্ষণ ও দখল চালিয়ে যান।'), 0, true);
+  $('status').textContent = L('Free play: no goal, no time limit. Build and train freely.', 'মুক্ত খেলা: কোনো লক্ষ্য বা সময়সীমা নেই। ইচ্ছেমতো নির্মাণ ও প্রশিক্ষণ করুন।');
+  updatePanel();
+  saveGame();
 }
 
 function continueConquest() {
@@ -1936,7 +1955,7 @@ function snapshot() {
   const own = new Uint8Array(villages.length);
   villages.forEach((v, i) => { own[i] = v.owner + 1; });
   return {
-    v: 2, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll, autoConquer,
+    v: 2, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll, autoConquer, freePlay,
     factions: fac, owners: toB64(own), zbuild, wonders, mil, stats, history, logs: logs.slice(0, 40),
     eliminated: [...eliminated], shaken: villages.filter(v => v.shaken > ticks).map(v => [v.id, v.shaken]),
     world: worldState(), savedAt: Date.now(),
@@ -1966,7 +1985,7 @@ function resumeGame() {
     if (v.owner >= 0) { owned[v.owner]++; distOwn[v.district * NF + v.owner]++; zoneOwn[v.zone * NF + v.owner]++; }
   });
   for (const [id, until] of s.shaken) villages[id].shaken = until;
-  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll; autoConquer = s.autoConquer ?? s.difficulty === 'easy';
+  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll; freePlay = !!s.freePlay; autoConquer = s.autoConquer ?? s.difficulty === 'easy';
   if (s.wonders) wonders = s.wonders;
   if (s.zbuild) zbuild = s.zbuild;
   else (s.dbuild || []).forEach((b, k) => { const c = dinfo[k]?.center; if (c) Object.assign(zbuild[c.zone], b); });
@@ -2022,6 +2041,7 @@ function endGame(won, total = false) {
   $('endkick').textContent = mapName(currentMap) + ' · ' + DIFFS[difficulty].label;
   $('endtitle').textContent = won ? (total ? L('Total conquest', 'সম্পূর্ণ বিজয়') : factions.some((f, o) => o && f.ally && owned[o]) ? L('Allied victory', 'মিত্রজোটের বিজয়') : L('Victory', 'বিজয়')) : L('Defeat', 'পরাজয়');
   $('conquer').hidden = !canKeep;
+  $('freeplay').hidden = !won;
   $('endtitle').style.color = won ? 'var(--gold)' : 'var(--danger)';
   const allied = won && !total && factions.some((f, o) => o && f.ally && owned[o]);
   $('endsub').textContent = allied ? L(`You and your allies hold the delta. Every enemy is gone by day ${d}.`, `আপনি ও আপনার মিত্ররা বদ্বীপ জয় করেছেন। দিন ${d}-এ সব শত্রু নির্মূল।`) : won
@@ -3138,7 +3158,7 @@ function updatePanel() {
   $('forts').textContent = N(c0.districts + '/' + dinfo.length);
 
   $('day').textContent = L('Day ' + day(), 'দিন ' + day());
-  $('goal').textContent = L(conquerAll ? 'Goal 100%' : 'Goal 75%', conquerAll ? 'লক্ষ্য 100%' : 'লক্ষ্য 75%');
+  $('goal').textContent = freePlay ? L('Free play', 'মুক্ত খেলা') : L(conquerAll ? 'Goal 100%' : 'Goal 75%', conquerAll ? 'লক্ষ্য 100%' : 'লক্ষ্য 75%');
   $('goalmark').style.left = conquerAll ? '100%' : '75%';
   $('diffpill').textContent = DIFFS[difficulty].label;
   const state = $('state');
@@ -3569,6 +3589,7 @@ $('reset').onclick = reset;
 $('again').onclick = reset;
 $('view').onclick = () => { $('end').hidden = true; };
 $('conquer').onclick = continueConquest;
+$('freeplay').onclick = keepBuilding;
 
 function openIntro(asHelp) {
   $('intro').hidden = false;
