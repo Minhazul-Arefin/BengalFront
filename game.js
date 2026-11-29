@@ -241,6 +241,7 @@ let regionPath, districtPath, divisionPath, outsidePath, contextPath, riverPaths
 let bleed = new Map();
 let ferries = [];  // [villageA, villageB] links across water
 let dinfo = [];   // static per-district info for the current map
+let zinfo = [];   // static per-upazila info: buildings are placed per upazila
 const terr = document.createElement('canvas');
 const tctx = terr.getContext('2d');
 let imgData = null, dirtyRect = null;
@@ -268,7 +269,7 @@ function pathOf(features) {
 
 // Scanline-fill each district polygon onto the grid.
 function rasterize(features) {
-  cellDist = new Int16Array(W * H).fill(-1);
+  const grid = new Int16Array(W * H).fill(-1);
   features.forEach((f, k) => {
     const rings = f.rings.map(r => {
       const pts = [];
@@ -290,10 +291,11 @@ function rasterize(features) {
       xs.sort((a, b) => a - b);
       for (let s = 0; s + 1 < xs.length; s += 2) {
         const from = Math.max(0, Math.ceil(xs[s] - .5)), to = Math.min(W - 1, Math.floor(xs[s + 1] - .5));
-        for (let i = from; i <= to; i++) if (cellDist[j * W + i] < 0) cellDist[j * W + i] = k;
+        for (let i = from; i <= to; i++) if (grid[j * W + i] < 0) grid[j * W + i] = k;
       }
     }
   });
+  return grid;
 }
 
 function buildGrid(map) {
@@ -314,7 +316,7 @@ function buildGrid(map) {
   WORLD_H = H * cellSize;
   kmPerCell = (g * 111.2) ** 2;
   spacing = 2;
-  rasterize(mapDistricts);
+  cellDist = rasterize(mapDistricts);
 
   // Land shape comes from the same district polygons the villages are rasterised from, so they always line up.
   districtPath = pathOf(mapDistricts);
@@ -422,7 +424,7 @@ function generateVillages() {
     villages.push({id, x: core % W, y: Math.floor(core / W), x0, y0, x1, y1, district: cellDist[core],
       cells, nb: new Set(), neighbors: null, owner: -1, city: false, fort: false, shaken: 0, num: 0,
       get districtName() { return dinfo[this.district].name; },
-      get name() { return L(`${this.districtName} Village ${this.num}`, `${this.districtName} গ্রাম ${this.num}`); }});
+      get name() { const z = zinfo[this.zone]; return L(`${z.name} Village ${this.num}`, `${z.name} গ্রাম ${this.num}`); }});
   }
   for (let c = 0; c < N; c++) {
     const id = villageAt[c];
@@ -462,6 +464,75 @@ function generateVillages() {
       if (d < bd) { bd = d; best = v; }
     }
     di.center = best;
+  }
+  buildZones();
+}
+
+// Upazilas: each village joins the upazila under its centre. Pieces that fall in another district
+// (border mismatch) or are tiny (city thanas, slivers) join a neighbouring upazila in the same district,
+// so every upazila sits inside one district.
+function buildZones() {
+  const upa = rasterize(GEO.upazilas);
+  const key = new Float64Array(villages.length).fill(-1);
+  for (const v of villages) {
+    let u = upa[v.y * W + v.x];
+    if (u < 0) for (const c of v.cells) if (upa[c] >= 0) { u = upa[c]; break; }
+    key[v.id] = u < 0 ? -1 : u * 100 + v.district;
+  }
+  const count = new Map();
+  for (const v of villages) if (key[v.id] >= 0) count.set(key[v.id], (count.get(key[v.id]) || 0) + 1);
+  const minSize = Math.max(4, Math.round(villages.length / Math.max(1, count.size) * .2));
+  const small = kk => kk < 0 || (count.get(kk) || 0) < minSize;
+  for (let pass = 0; pass < 40; pass++) {
+    let changed = 0;
+    for (const v of villages) {
+      if (!small(key[v.id])) continue;
+      const votes = new Map();
+      for (const n of v.neighbors) if (n.district === v.district && !small(key[n.id])) votes.set(key[n.id], (votes.get(key[n.id]) || 0) + 1);
+      if (!votes.size) continue;
+      let best = -1, bv = 0;
+      for (const [kk, c] of votes) if (c > bv) { bv = c; best = kk; }
+      if (key[v.id] >= 0) count.set(key[v.id], count.get(key[v.id]) - 1);
+      key[v.id] = best;
+      count.set(best, count.get(best) + 1);
+      changed++;
+    }
+    if (!changed) break;
+  }
+  // Leftovers with no usable neighbour (a stray piece across a district line): join the nearest real upazila in the district.
+  const stray = villages.filter(v => small(key[v.id]));
+  for (const v of stray) {
+    let best = -1, bd = Infinity;
+    for (const o of villages) {
+      if (o.district !== v.district || small(key[o.id])) continue;
+      const d = (o.x - v.x) ** 2 + (o.y - v.y) ** 2;
+      if (d < bd) { bd = d; best = key[o.id]; }
+    }
+    if (best >= 0) key[v.id] = best;
+  }
+  const ids = new Map();
+  zinfo = [];
+  for (const di of dinfo) di.zones = [];
+  for (const v of villages) {
+    const kk = key[v.id] >= 0 ? key[v.id] : 1e7 + v.district;  // leftovers form a zone named after the district
+    let z = ids.get(kk);
+    if (z === undefined) {
+      z = zinfo.length;
+      ids.set(kk, z);
+      const u = kk >= 1e7 ? -1 : Math.floor(kk / 100);
+      zinfo.push({u, name: u >= 0 ? GEO.upazilas[u].name : dinfo[v.district].en, district: v.district, total: 0, sx: 0, sy: 0, waterside: false, center: null, cd: Infinity, path: null});
+      dinfo[v.district].zones.push(z);
+    }
+    v.zone = z;
+    const zi = zinfo[z];
+    zi.total++; zi.sx += v.x; zi.sy += v.y;
+    v.num = zi.total;
+    if (v.waterside) zi.waterside = true;
+  }
+  for (const v of villages) {
+    const zi = zinfo[v.zone];
+    const d = (v.x - zi.sx / zi.total) ** 2 + (v.y - zi.sy / zi.total) ** 2;
+    if (d < zi.cd) { zi.cd = d; zi.center = v; }
   }
 }
 
@@ -664,7 +735,7 @@ function mapTexts() {
 let conquerAll = false;
 let canKeep = false; // won, but villages remain: the player may keep playing
 let mil, attacks = [], owned = [];
-let dbuild = [], distOwn = new Int32Array(0), selDistrict = -1;
+let zbuild = [], zoneOwn = new Int32Array(0), distOwn = new Int32Array(0), selDistrict = -1, selZone = -1;
 let factions, started, paused, over, speed, selected, hovered, ticks, stats, history, eliminated, difficulty, logs;
 let dirty = true, logDirty = true;
 let playerBorders = new Set(), playerHasPort = false, borderDistricts = new Set();
@@ -684,9 +755,10 @@ function reset() {
   const d = DIFFS[difficulty];
   factions = names.map((_, i) => ({troops: i ? 180 : d.start, gold: 100, cooldown: 0, units: {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}, navalCd: 0, airCd: 0}));
   owned = names.map(() => 0);
-  dbuild = dinfo.map(() => ({}));
+  zbuild = zinfo.map(() => ({}));
+  zoneOwn = new Int32Array(zinfo.length * names.length);
   distOwn = new Int32Array(dinfo.length * names.length);
-  selDistrict = -1;
+  selDistrict = selZone = -1;
   attacks = [];
   started = paused = over = false;
   speed = 1;
@@ -751,8 +823,15 @@ function start(village) {
 
 const share = (k, o) => distOwn[k * names.length + o] / Math.max(1, dinfo[k].total);
 const secured = (k, o) => o >= 0 && distOwn[k * names.length + o] === dinfo[k].total;
-const hasBuilding = (o, key) => dbuild.some(b => b[key] === o);
-const countBuilding = (o, key) => dbuild.reduce((a, b) => a + (b[key] === o ? 1 : 0), 0);
+const zshare = (z, o) => zoneOwn[z * names.length + o] / Math.max(1, zinfo[z].total);
+const zsecured = (z, o) => o >= 0 && zoneOwn[z * names.length + o] === zinfo[z].total;
+const zlabel = z => zinfo[z].name + ', ' + dinfo[zinfo[z].district].name;
+const hasBuilding = (o, key) => zbuild.some(b => b[key] === o);
+const countBuilding = (o, key) => zbuild.reduce((a, b) => a + (b[key] === o ? 1 : 0), 0);
+// Each side may build at most this many of one building per district.
+const PER_DISTRICT = {city: 3};
+const perDistrictMax = key => PER_DISTRICT[key] || 2;
+const builtInDistrict = (k, key, o) => dinfo[k].zones.reduce((a, z) => a + (zbuild[z][key] === o ? 1 : 0), 0);
 const queued = key => Object.values(mil.queue).reduce((a, q) => a + q.filter(x => x.key === key).length, 0);
 const unitCap = key => NEEDS[key] ? countBuilding(0, NEEDS[key]) * PER_BASE[key] : Infinity;
 // Extra bases of the same type speed up training for that unit.
@@ -778,26 +857,28 @@ const blockText = (code, key) => ({
 function take(v, owner, quiet) {
   const prev = v.owner;
   if (prev === owner) return;
-  const k = v.district, N = names.length;
-  if (prev >= 0) { owned[prev]--; distOwn[k * N + prev]--; }
-  if (owner >= 0) { owned[owner]++; distOwn[k * N + owner]++; }
+  const k = v.district, z = v.zone, NF = names.length;
+  if (prev >= 0) { owned[prev]--; distOwn[k * NF + prev]--; zoneOwn[z * NF + prev]--; }
+  if (owner >= 0) { owned[owner]++; distOwn[k * NF + owner]++; zoneOwn[z * NF + owner]++; }
   v.owner = owner;
   paintVillage(v);
   for (const n of v.neighbors) paintVillage(n);
   dirty = true;
-  // Buildings fall when their owner drops below half the district.
-  if (prev >= 0 && share(k, prev) < .5) {
-    const lostKeys = Object.keys(dbuild[k]).filter(key => dbuild[k][key] === prev);
+  // Buildings fall when their owner drops below half the upazila.
+  if (prev >= 0 && zshare(z, prev) < .5) {
+    const b = zbuild[z];
+    const lostKeys = Object.keys(b).filter(key => b[key] === prev);
     if (lostKeys.length) {
-      for (const key of lostKeys) delete dbuild[k][key];
+      for (const key of lostKeys) delete b[key];
       const list = lostKeys.map(key => BUILDINGS[key].name).join(', ');
-      if (prev === 0) log(L(`You lost your ${list} in ${dinfo[k].name}.`, `${dinfo[k].name}-এ আপনার ${list} হাতছাড়া হলো।`), owner, true, true);
-      else if (owner === 0) log(L(`You destroyed ${names[prev]}’s ${list} in ${dinfo[k].name}.`, `${dinfo[k].name}-এ ${names[prev]}-এর ${list} ধ্বংস করলেন।`), 0, true);
+      if (prev === 0) log(L(`You lost your ${list} in ${zlabel(z)}.`, `${zlabel(z)}-এ আপনার ${list} হাতছাড়া হলো।`), owner, true, true);
+      else if (owner === 0) log(L(`You destroyed ${names[prev]}’s ${list} in ${zlabel(z)}.`, `${zlabel(z)}-এ ${names[prev]}-এর ${list} ধ্বংস করলেন।`), 0, true);
     }
   }
-  if (owner === 0 && !quiet && secured(k, 0)) {
-    log(L(`${dinfo[k].name} district secured — you can build there now.`, `${dinfo[k].name} জেলা দখলে — এখন সেখানে নির্মাণ করা যাবে।`), 0, true);
-    if (dinfo[k].center) floatText(dinfo[k].center, L(dinfo[k].name + ' secured', dinfo[k].name + ' দখলে'), '#4fe3b0');
+  if (owner === 0 && !quiet && zsecured(z, 0)) {
+    log(L(`${zinfo[z].name} upazila secured — you can build there now.`, `${zinfo[z].name} উপজেলা দখলে — এখন সেখানে নির্মাণ করা যাবে।`), 0);
+    if (zinfo[z].center) floatText(zinfo[z].center, L(zinfo[z].name + ' secured', zinfo[z].name + ' দখলে'), '#4fe3b0');
+    if (secured(k, 0)) log(L(`All of ${dinfo[k].name} district is yours.`, `পুরো ${dinfo[k].name} জেলা এখন আপনার।`), 0, true);
   }
   if (quiet) return;
   if (owner === 0) stats.captured++;
@@ -818,11 +899,11 @@ function standings() {
     if (o < 0) continue;
     for (const r of di.res) { counts[o].resGold += RESOURCES[r].gold || 0; counts[o].resGrowth += RESOURCES[r].growth || 0; }
   }
-  for (const [k, b] of dbuild.entries()) {
+  for (const b of zbuild) {
     if (b.city >= 0) counts[b.city].cities++;
     if (b.defense >= 0) counts[b.defense].defenses++;
-    for (let o = 0; o < names.length; o++) if (secured(k, o)) counts[o].districts++;
   }
+  for (let k = 0; k < dinfo.length; k++) for (let o = 0; o < names.length; o++) if (secured(k, o)) counts[o].districts++;
   return counts;
 }
 
@@ -844,7 +925,7 @@ function captureCost(v, attacker = 0, mode = 'land') {
   else {
     const density = factions[v.owner].troops / Math.max(1, owned[v.owner]);
     cost = 24 + Math.ceil(v.size / 5) + Math.min(30, Math.floor(density * 1.5));
-    const b = dbuild[v.district];
+    const b = zbuild[v.zone];
     if (b.defense === v.owner) cost += 25;
     if (b.city === v.owner) cost += 10;
     if (v.owner === 0 && attacker > 0 && v.waterside) cost += Math.min(5, mil.units.frigate) * 8;
@@ -1099,31 +1180,33 @@ function recall(i) {
   if (a) { endAttack(a, true); updatePanel(); }
 }
 
-function canBuild(k, key) {
+function canBuild(z, key) {
   const B = BUILDINGS[key];
-  if (!active() || k < 0) return 'run';
-  if (!secured(k, 0)) return 'hold';
-  if (dbuild[k][key] !== undefined) return 'built';
-  if (B.water && !dinfo[k].waterside) return 'water';
+  if (!active() || z < 0) return 'run';
+  if (!zsecured(z, 0)) return 'hold';
+  if (zbuild[z][key] !== undefined) return 'built';
+  if (B.water && !zinfo[z].waterside) return 'water';
+  if (builtInDistrict(zinfo[z].district, key, 0) >= perDistrictMax(key)) return 'limit';
   if (factions[0].gold < B.cost) return 'gold';
   return '';
 }
 const buildText = (code, k, key) => ({
   built: L('Already built', 'আগেই নির্মিত'), water: L('Needs a river or coast', 'নদী বা উপকূল দরকার'),
+  limit: L(`Max ${perDistrictMax(key)} per district`, `জেলায় সর্বোচ্চ ${perDistrictMax(key)}টি`),
   gold: L(`Needs ${BUILDINGS[key].cost} gold`, `${BUILDINGS[key].cost} সোনা দরকার`),
 }[code] || '');
 
-function build(key, k = selDistrict) {
-  if (canBuild(k, key)) { sound('deny'); return; }
+function build(key, z = selZone) {
+  if (canBuild(z, key)) { sound('deny'); return; }
   const B = BUILDINGS[key];
   factions[0].gold -= B.cost;
-  dbuild[k][key] = 0;
+  zbuild[z][key] = 0;
   if (key === 'city') stats.built++;
   dirty = true;
-  if (dinfo[k].center) ring(dinfo[k].center, '#ffe58a', 900);
+  if (zinfo[z].center) ring(zinfo[z].center, '#ffe58a', 900);
   const nm = B.name.toLowerCase();
-  log(L(`Built ${/^[aeiou]/.test(nm) ? 'an' : 'a'} ${nm} in ${dinfo[k].name}.`, `${dinfo[k].name}-এ ${B.name} নির্মিত হলো।`), 0, true);
-  $('status').textContent = L(`${B.name} built in ${dinfo[k].name}: ${B.desc}.`, `${dinfo[k].name}-এ ${B.name} তৈরি: ${B.desc}।`);
+  log(L(`Built ${/^[aeiou]/.test(nm) ? 'an' : 'a'} ${nm} in ${zlabel(z)}.`, `${zlabel(z)}-এ ${B.name} নির্মিত হলো।`), 0, true);
+  $('status').textContent = L(`${B.name} built in ${zlabel(z)}: ${B.desc}.`, `${zlabel(z)}-এ ${B.name} তৈরি: ${B.desc}।`);
   sound('build');
   updatePanel();
 }
@@ -1230,7 +1313,7 @@ function doAirstrike(v = selected) {
       hit++;
     }
     factions[enemy].troops = Math.max(0, factions[enemy].troops - 30 - hit * 2);
-    if (dbuild[v.district].defense === enemy) { delete dbuild[v.district].defense; log(L(`Airstrike destroyed ${names[enemy]}’s defense in ${v.districtName}.`, `বিমান হামলায় ${v.districtName}-এ ${names[enemy]}-এর প্রতিরক্ষা ধ্বংস।`), 0); }
+    if (zbuild[v.zone].defense === enemy) { delete zbuild[v.zone].defense; log(L(`Airstrike destroyed ${names[enemy]}’s defense in ${v.districtName}.`, `বিমান হামলায় ${v.districtName}-এ ${names[enemy]}-এর প্রতিরক্ষা ধ্বংস।`), 0); }
     dirty = true;
     floatText(v, '−' + N(30 + hit * 2), '#ffb347');
     log(L(`Airstrike on ${names[enemy]} in ${v.districtName}: ${hit} villages hit.`, `${v.districtName}-এ ${names[enemy]}-এর ওপর বিমান হামলা: ${hit}টি গ্রামে আঘাত।`), 0, true);
@@ -1252,7 +1335,7 @@ function missileImpact(v, enemy) {
     hit++;
   }
   factions[enemy].troops = Math.max(0, factions[enemy].troops - 60 - hit);
-  const b = dbuild[v.district];
+  const b = zbuild[v.zone];
   for (const key of Object.keys(b)) if (b[key] === enemy) delete b[key];
   dirty = true;
   return hit;
@@ -1274,7 +1357,7 @@ function doMissile(v = selected) {
   mil.units.missile--;
   mil.missileCd = 3;
   stats.missiles = (stats.missiles || 0) + 1;
-  const aaa = Math.min(.75, (factions[enemy].units?.launcher || 0) * .25) + (dbuild[v.district].defense === enemy ? .25 : 0);
+  const aaa = Math.min(.75, (factions[enemy].units?.launcher || 0) * .25) + (zbuild[v.zone].defense === enemy ? .25 : 0);
   const intercepted = Math.random() < aaa;
   const delay = launchMissile(nearestOf(0, v), v, '#ff5a4d', intercepted);
   $('status').textContent = L(`Missile launched at ${v.districtName}…`, `${v.districtName}-এর দিকে ক্ষেপণাস্ত্র ছোড়া হলো…`);
@@ -1298,14 +1381,17 @@ function doMissile(v = selected) {
   });
 }
 
-// Rivals build in districts they fully hold: cities first, then defense and bases.
+// Rivals build in upazilas they fully hold: cities first, then defense and bases.
 function aiBuild(o, d) {
   const f = factions[o];
-  const mine = dinfo.map((_, k) => k).filter(k => secured(k, o));
-  if (!mine.length || Math.random() > d.cityP * 4) return;
-  const k = pick(mine), b = dbuild[k];
+  if (Math.random() > d.cityP * 4) return;
+  const mine = [];
+  for (let z = 0; z < zinfo.length; z++) if (zsecured(z, o)) mine.push(z);
+  if (!mine.length) return;
+  const z = pick(mine), b = zbuild[z], k = zinfo[z].district;
   const order = difficulty === 'easy' ? ['city', 'defense'] : ['city', 'defense', 'barracks', 'airport', 'port', 'silo'];
-  const want = order.filter(key => b[key] === undefined && (!BUILDINGS[key].water || dinfo[k].waterside)
+  const want = order.filter(key => b[key] === undefined && (!BUILDINGS[key].water || zinfo[z].waterside)
+    && builtInDistrict(k, key, o) < perDistrictMax(key)
     && (key === 'city' || key === 'defense' || !hasBuilding(o, key)));
   if (!want.length) return;
   const key = want[0] === 'city' || Math.random() < .5 ? want[0] : pick(want);
@@ -1313,7 +1399,7 @@ function aiBuild(o, d) {
   f.gold -= BUILDINGS[key].cost;
   b[key] = o;
   dirty = true;
-  if (key !== 'defense') log(L(`${names[o]} built ${/^[aeiou]/i.test(BUILDINGS[key].name) ? 'an' : 'a'} ${BUILDINGS[key].name.toLowerCase()} in ${dinfo[k].name}.`, `${names[o]} ${dinfo[k].name}-এ ${BUILDINGS[key].name} নির্মাণ করেছে।`), o);
+  if (key !== 'defense') log(L(`${names[o]} built ${/^[aeiou]/i.test(BUILDINGS[key].name) ? 'an' : 'a'} ${BUILDINGS[key].name.toLowerCase()} in ${zlabel(z)}.`, `${names[o]} ${zlabel(z)}-এ ${BUILDINGS[key].name} নির্মাণ করেছে।`), o);
 }
 
 // Rivals train units their bases support.
@@ -1321,7 +1407,7 @@ function aiTrain(o, d) {
   const f = factions[o];
   if (Math.random() > d.milP) return;
   const options = Object.keys(NEEDS).filter(key => {
-    const n = dbuild.reduce((a, b) => a + (b[NEEDS[key]] === o ? 1 : 0), 0);
+    const n = countBuilding(o, NEEDS[key]);
     return n && f.units[key] < n * PER_BASE[key] && f.gold >= UNITS[key].cost + 40;
   });
   if (!options.length) return;
@@ -1380,7 +1466,7 @@ function aiAirstrike(o, v) {
       hit++;
     }
     factions[enemy].troops = Math.max(0, factions[enemy].troops - 30 - hit * 2);
-    if (dbuild[v.district].defense === enemy) delete dbuild[v.district].defense;
+    if (zbuild[v.zone].defense === enemy) delete zbuild[v.zone].defense;
     dirty = true;
     if (enemy === 0) { log(L(`${names[o]} airstrike on ${v.districtName}: ${hit} of your villages weakened.`, `${v.districtName}-এ ${names[o]}-এর বিমান হামলা: আপনার ${hit}টি গ্রাম দুর্বল।`), o, true, true); sound('strike'); }
   });
@@ -1390,10 +1476,10 @@ function aiAirstrike(o, v) {
 function aiMissile(o) {
   const mine = villages.filter(v => v.owner === 0);
   if (!mine.length) return;
-  const cityTargets = mine.filter(v => dbuild[v.district].city === 0);
+  const cityTargets = mine.filter(v => zbuild[v.zone].city === 0);
   const target = cityTargets.length && Math.random() < .5 ? pick(cityTargets) : pick(mine);
   factions[o].units.missile--;
-  const intercepted = Math.random() < interceptChance() + (dbuild[target.district].defense === 0 ? .25 : 0);
+  const intercepted = Math.random() < interceptChance() + (zbuild[target.zone].defense === 0 ? .25 : 0);
   const delay = launchMissile(nearestOf(o, target), target, colors[o], intercepted);
   banner(L(`${names[o]} launched a missile!`, `${names[o]} ক্ষেপণাস্ত্র ছুড়েছে!`), colors[o]);
   sound('launch');
@@ -1455,7 +1541,7 @@ function landfall(w) {
   for (const v of villages) {
     if ((v.x - w.x) ** 2 + (v.y - w.y) ** 2 > r2) continue;
     if (w.type === 'flood' && !v.waterside && Math.random() < .5) continue;
-    districts.add(v.district);
+    districts.add(v.zone);
     if (v.owner >= 0) { hitBy[v.owner]++; v.shaken = ticks + 24; }
   }
   hitBy.forEach((n, o) => {
@@ -1465,11 +1551,11 @@ function landfall(w) {
   });
   const wrecked = [];
   if (w.type === 'cyclone') {
-    for (const k of districts) {
-      const b = dbuild[k];
-      if (b.defense !== undefined) continue; // shelters and embankments protect the district
+    for (const z of districts) {
+      const b = zbuild[z];
+      if (b.defense !== undefined) continue; // shelters and embankments protect the upazila
       for (const key of Object.keys(b)) {
-        if (Math.random() < .4) { if (b[key] === 0) wrecked.push(L(BUILDINGS[key].name + ' in ' + dinfo[k].name, dinfo[k].name + '-এর ' + BUILDINGS[key].name)); delete b[key]; }
+        if (Math.random() < .4) { if (b[key] === 0) wrecked.push(L(BUILDINGS[key].name + ' in ' + zinfo[z].name, zinfo[z].name + '-এর ' + BUILDINGS[key].name)); delete b[key]; }
       }
     }
   }
@@ -1538,8 +1624,8 @@ function snapshot() {
   const own = new Uint8Array(villages.length);
   villages.forEach((v, i) => { own[i] = v.owner + 1; });
   return {
-    v: 1, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll,
-    factions: fac, owners: toB64(own), dbuild, mil, stats, history, logs: logs.slice(0, 40),
+    v: 2, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll,
+    factions: fac, owners: toB64(own), zbuild, mil, stats, history, logs: logs.slice(0, 40),
     eliminated: [...eliminated], shaken: villages.filter(v => v.shaken > ticks).map(v => [v.id, v.shaken]),
     world: worldState(), savedAt: Date.now(),
   };
@@ -1551,7 +1637,7 @@ function saveGame() {
 }
 
 function readSave() {
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch { return null; }
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && (s.v === 1 || s.v === 2) ? s : null; } catch { return null; }
 }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
 
@@ -1562,14 +1648,16 @@ function resumeGame() {
   if (villages.length !== s.n) { clearSave(); $('status').textContent = L('That save no longer matches this map version.', 'এই সেভটি মানচিত্রের এই সংস্করণের সঙ্গে মেলে না।'); return; }
   store.diff = s.difficulty;
   reset();
-  const own = fromB64(s.owners), N = names.length;
+  const own = fromB64(s.owners), NF = names.length;
   villages.forEach((v, i) => {
     v.owner = own[i] - 1;
-    if (v.owner >= 0) { owned[v.owner]++; distOwn[v.district * N + v.owner]++; }
+    if (v.owner >= 0) { owned[v.owner]++; distOwn[v.district * NF + v.owner]++; zoneOwn[v.zone * NF + v.owner]++; }
   });
   for (const [id, until] of s.shaken) villages[id].shaken = until;
   ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll;
-  factions = s.factions; dbuild = s.dbuild; mil = s.mil; stats = s.stats; history = s.history; logs = s.logs;
+  if (s.zbuild) zbuild = s.zbuild;
+  else (s.dbuild || []).forEach((b, k) => { const c = dinfo[k]?.center; if (c) Object.assign(zbuild[c.zone], b); });
+  factions = s.factions; mil = s.mil; stats = s.stats; history = s.history; logs = s.logs;
   for (const [b] of BRANCHES) mil.queue[b] ||= [];
   for (const f of factions) { f.units ||= {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}; f.navalCd ||= 0; f.airCd ||= 0; }
   eliminated = new Set(s.eliminated);
@@ -1947,8 +2035,8 @@ function boom(x, y, r, color = '#ff8a3d', big = false, delay = 0) {
 // Bombers cross the target in formation; returns ms until the bombs land.
 function airOrigin(o, v) {
   let best = null, bd = Infinity;
-  for (const [k, b] of dbuild.entries()) {
-    const c = dinfo[k].center;
+  for (const [z, b] of zbuild.entries()) {
+    const c = zinfo[z].center;
     if (b.airport !== o || !c) continue;
     const d = (c.x - v.x) ** 2 + (c.y - v.y) ** 2;
     if (d < bd) { bd = d; best = c; }
@@ -2019,12 +2107,12 @@ function bez(x1, y1, x2, y2, h, q) {
 // Ambient units: fighter patrols over air bases, and a soldier at the head of every front you're in.
 function drawUnits(now, px) {
   const k = spriteK();
-  for (const [d, b] of dbuild.entries()) {
+  for (const [d, b] of zbuild.entries()) {
     const o = b.airport;
-    if (o === undefined || !dinfo[d].center) continue;
+    if (o === undefined || !zinfo[d].center) continue;
     const u = o === 0 ? mil.units : factions[o].units;
     if (!u || !(u.fighter > 0 || u.bomber > 0)) continue;
-    const [cx, cy] = center(dinfo[d].center);
+    const [cx, cy] = center(zinfo[d].center);
     const a = now / 1500 + d * 1.7, R = 24 * px * k;
     drawPlane(cx + Math.cos(a) * R, cy + Math.sin(a) * R, a + Math.PI / 2, colors[o], 10 * px * k);
   }
@@ -2384,14 +2472,26 @@ function frame(now) {
     ctx.stroke(di.path);
     ctx.setLineDash([]);
   }
+  if (selZone >= 0 && zinfo[selZone]?.u >= 0) {
+    const zi = zinfo[selZone];
+    zi.path ||= pathOf([GEO.upazilas[zi.u]]);
+    ctx.save();
+    ctx.clip(districtPath);
+    ctx.fillStyle = 'rgba(255, 240, 170, .1)';
+    ctx.fill(zi.path);
+    ctx.strokeStyle = 'rgba(255, 240, 170, .85)';
+    ctx.lineWidth = 1.3 * px;
+    ctx.stroke(zi.path);
+    ctx.restore();
+  }
 
-  // District buildings (constant screen size), drawn at each district's centre
+  // Buildings (constant screen size), drawn at each upazila's centre
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const [k, b] of dbuild.entries()) {
+  for (const [z, b] of zbuild.entries()) {
     const keys = Object.keys(b);
-    if (!keys.length || !dinfo[k].center) continue;
-    const [cx, cy] = center(dinfo[k].center);
+    if (!keys.length || !zinfo[z].center) continue;
+    const [cx, cy] = center(zinfo[z].center);
     keys.forEach((key, i) => {
       const bx = cx + (i - (keys.length - 1) / 2) * 15 * px, by = cy + 12 * px;
       ctx.beginPath();
@@ -2625,7 +2725,9 @@ function describe(v) {
   const owner = v.owner < 0 ? L('Neutral', 'নিরপেক্ষ') : v.owner === 0 ? L('Your territory', 'আপনার এলাকা') : names[v.owner] + (atPeace(0, v.owner) ? L(' (truce)', ' (যুদ্ধবিরতি)') : '');
   const k = v.district;
   tags.push([L(`${v.districtName}: ${Math.round(share(k, 0) * 100)}% yours`, `${v.districtName}: ${Math.round(share(k, 0) * 100)}% আপনার`), secured(k, 0) ? 'good' : '']);
-  for (const [key, o] of Object.entries(dbuild[k])) tags.push([BUILDINGS[key].name + (o === 0 ? '' : ' (' + names[o] + ')'), o === 0 ? 'gold' : 'warn']);
+  const z = v.zone, zp = Math.round(zshare(z, 0) * 100);
+  tags.push([L(`${zinfo[z].name} upazila: ${zp}% yours`, `${zinfo[z].name} উপজেলা: ${zp}% আপনার`), zsecured(z, 0) ? 'good' : '']);
+  for (const [key, o] of Object.entries(zbuild[z])) tags.push([BUILDINGS[key].name + (o === 0 ? '' : ' (' + names[o] + ')'), o === 0 ? 'gold' : 'warn']);
   if (v.shaken > ticks) tags.push([L('Bombed', 'বোমাহত'), 'warn']);
   if (v.ferry) tags.push([L('Ferry to ' + v.ferry.districtName, v.ferry.districtName + '-এ ফেরি'), 'water']);
   if (v.coastal) tags.push([L('Coastal', 'উপকূলীয়'), 'water']);
@@ -2635,7 +2737,7 @@ function describe(v) {
   let hint = '', bad = false;
   if (!started) hint = L('Click to plant your banner here', 'এখানে পতাকা গাড়তে ক্লিক করুন');
   else if (v.owner === 0) {
-    hint = secured(k, 0) ? L('District secured: build in the Orders tab', 'জেলা দখলে: আদেশ ট্যাবে নির্মাণ করুন') : L(`Take the rest of ${v.districtName} to build there`, `নির্মাণ করতে ${v.districtName}-এর বাকিটা দখল করুন`);
+    hint = zsecured(z, 0) ? L('Upazila secured: build in the Orders tab', 'উপজেলা দখলে: আদেশ ট্যাবে নির্মাণ করুন') : L(`Take the rest of ${zinfo[z].name} upazila to build there`, `নির্মাণ করতে ${zinfo[z].name} উপজেলার বাকিটা দখল করুন`);
   } else if (playerBorders.has(v.owner)) {
     hint = L(`Double-click (or D) to conquer all of ${v.districtName} · C pushes toward here`, `পুরো ${v.districtName} দখলে ডাবল-ক্লিক (বা D) · C চাপলে এদিকে এগোবে`);
   } else if (v.owner > 0 && atPeace(0, v.owner)) {
@@ -2819,7 +2921,7 @@ function updateConquer() {
   const ok = canConquer(k);
   btn.disabled = !ok;
   $('conqlabel').textContent = secured(k, 0) ? L(dinfo[k].name + ' is yours', dinfo[k].name + ' আপনার') : L('Conquer ' + dinfo[k].name, 'দখল: ' + dinfo[k].name);
-  if (secured(k, 0)) { $('conqinfo').textContent = L('Secured — build in the district card', 'দখলে — জেলা কার্ডে নির্মাণ করুন'); return; }
+  if (secured(k, 0)) { $('conqinfo').textContent = L('Secured — build in its upazilas below', 'দখলে — নিচে উপজেলায় নির্মাণ করুন'); return; }
   const need = districtEstimate(k);
   const send = Math.min(committedTroops(), Math.ceil(need * 1.1));
   $('conqinfo').textContent = ok ? L(`~${fmt(need)} troops needed · sends ${fmt(send)}`, `দরকার ~${fmt(need)} সৈন্য · যাবে ${fmt(send)}`) + (send >= need ? ' ✓' : '') : L('Not touching your land', 'আপনার এলাকার পাশে নয়');
@@ -2839,6 +2941,7 @@ function buildDistrictUI() {
     if (!row) return;
     const k = Number(row.dataset.k);
     selDistrict = k;
+    selZone = dinfo[k].center ? dinfo[k].center.zone : -1;
     if (dinfo[k].center) { selected = dinfo[k].center; zoomToVillage(selected, clamp(Math.sqrt(dinfo.length * 4), 2, 8)); }
     setSideTab('orders');
     updatePanel();
@@ -2866,15 +2969,27 @@ function updateDistrict() {
     : `<span class="ctl">${L('No special resource', 'বিশেষ সম্পদ নেই')}</span>`;
   $('dmeta').textContent = L(`${DIVS[di.div]} division · ${fmt(di.total)} villages · ${fmt(di.km2)} km²`, `${divName(di.div)} বিভাগ · ${fmt(di.total)}টি গ্রাম · ${fmt(di.km2)} বর্গকিমি`)
     + (best > 0 ? L(` · led by ${names[lead]}`, ` · এগিয়ে ${names[lead]}`) : '') + (di.waterside ? L(' · waterside', ' · নদী/উপকূল') : '');
+  // Upazila: buildings live here
+  if (selected) selZone = selected.zone;
+  if (selZone < 0 || zinfo[selZone]?.district !== k) selZone = di.center ? di.center.zone : -1;
+  const z = selZone, zi = zinfo[z];
+  if (!zi) return;
+  const zp = zshare(z, 0) * 100, zpS = zp < 10 ? zp.toFixed(1) : Math.round(zp);
+  $('zname').textContent = L(zi.name + ' upazila', zi.name + ' উপজেলা');
+  $('zshare').textContent = zsecured(z, 0) ? L('Secured ✓', 'দখলে ✓') : L(`${zpS}% of ${fmt(zi.total)} villages`, `${fmt(zi.total)}টি গ্রামের ${zpS}%`);
+  $('zshare').className = zsecured(z, 0) ? 'ok' : '';
+  $('zbar').style.width = zp + '%';
+  $('zcount').textContent = L(`${di.zones.length} upazilas in ${di.name} · click the map to pick one`, `${di.name}-এ ${di.zones.length}টি উপজেলা · মানচিত্রে ক্লিক করে বাছুন`);
   for (const key of Object.keys(BUILDINGS)) {
     const btn = document.querySelector(`[data-build="${key}"]`);
-    const owner = dbuild[k][key];
-    const why = canBuild(k, key);
+    const owner = zbuild[z][key];
+    const why = canBuild(z, key);
     btn.disabled = !!why;
     btn.classList.toggle('built', owner === 0);
-    $('bs-' + key).textContent = owner === 0 ? L('Built ✓', 'নির্মিত ✓') : owner > 0 ? L(names[owner] + '’s', names[owner] + '-এর') : why && why !== 'run' && why !== 'hold' ? buildText(why, k, key) : L(BUILDINGS[key].cost + ' gold', BUILDINGS[key].cost + ' সোনা');
+    $('bs-' + key).textContent = owner === 0 ? L('Built ✓', 'নির্মিত ✓') : owner > 0 ? L(names[owner] + '’s', names[owner] + '-এর') : why && why !== 'run' && why !== 'hold' ? buildText(why, z, key) : L(BUILDINGS[key].cost + ' gold', BUILDINGS[key].cost + ' সোনা');
   }
-  $('dhint').textContent = secured(k, 0) ? L('Choose a building for this district.', 'এই জেলার জন্য একটি স্থাপনা বেছে নিন।') : L(`Hold every village in ${di.name} to unlock buildings.`, `স্থাপনা খুলতে ${di.name}-এর সব গ্রাম দখল করুন।`);
+  $('dhint').textContent = zsecured(z, 0) ? L('Choose a building. Each district holds up to 3 cities and 2 of each other building.', 'একটি স্থাপনা বেছে নিন। প্রতি জেলায় সর্বোচ্চ ৩টি শহর এবং অন্য প্রতিটি ২টি।')
+    : L(`Hold all ${fmt(zi.total)} villages in ${zi.name} to unlock buildings.`, `স্থাপনা খুলতে ${zi.name}-এর ${fmt(zi.total)}টি গ্রামের সবই দখল করুন।`);
 }
 
 function renderDistricts() {
@@ -2885,7 +3000,7 @@ function renderDistricts() {
   $('dlist').innerHTML = rows.map(({di, k, s}) => {
     let lead = -1, best = 0;
     for (let o = 0; o < names.length; o++) { const n = distOwn[k * names.length + o]; if (n > best) { best = n; lead = o; } }
-    const icons = Object.entries(dbuild[k]).map(([key, o]) => `<span style="color:${colors[o]}">${BUILDINGS[key].glyph}</span>`).join('');
+    const icons = di.zones.flatMap(z => Object.entries(zbuild[z])).map(([key, o]) => `<span style="color:${colors[o]}">${BUILDINGS[key].glyph}</span>`).join('');
     return `<div class="drow${k === selDistrict ? ' on' : ''}${secured(k, 0) ? ' sec' : ''}" data-k="${k}">
       <i class="dot" style="background:${lead >= 0 ? colors[lead] : '#aebf93'}"></i>
       <span class="dn">${esc(di.name)} <span class="dr">${di.res.map(r => RESOURCES[r].icon).join('')}</span></span><span class="di">${icons}</span>
@@ -2943,7 +3058,7 @@ const overlayOpen = () => !$('intro').hidden || !$('end').hidden;
 function clickAt(x, y) {
   if (overlayOpen()) return;
   const v = villageAtPoint(x, y);
-  if (!v) { selected = null; selDistrict = -1; updatePanel(); return; }
+  if (!v) { selected = null; selDistrict = selZone = -1; updatePanel(); return; }
   const now = performance.now();
   if (lastClick.v && lastClick.v.district === v.district && now - lastClick.t < 400 && canConquer(v.district)) {
     lastClick.v = null;
@@ -3151,7 +3266,7 @@ document.addEventListener('keydown', e => {
   if (key === 'escape') {
     if (!$('intro').hidden && (started || $('intro').dataset.help)) closeIntro();
     else if (!$('end').hidden) $('end').hidden = true;
-    else { selected = null; selDistrict = -1; updatePanel(); }
+    else { selected = null; selDistrict = selZone = -1; updatePanel(); }
     return;
   }
   if (overlayOpen() && key !== 'h') return;

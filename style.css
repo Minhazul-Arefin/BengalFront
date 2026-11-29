@@ -498,3 +498,8 @@ footer { margin-top: 10px; }
 .langbtn { font: 600 13px/1 'Hind Siliguri', var(--display); padding: 6px 12px; }
 html[lang="bn"] * { letter-spacing: 0 !important; }
 html[lang="bn"] body { line-height: 1.55; }
+
+/* Upazila section inside the district card: buildings live here */
+.zcard { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.zcard .dc-head b { color: #fff0aa; }
+.zcount { margin: 4px 0 8px; font-size: 11px; color: var(--muted); }

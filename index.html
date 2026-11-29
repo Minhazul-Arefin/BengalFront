@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <header class="masthead">
@@ -74,7 +74,7 @@
           <ol class="howto">
             <li data-bn="<span><b>পতাকা গাড়ুন।</b> শুরু করতে যেকোনো গ্রামে ক্লিক করুন। ছয়টি প্রতিপক্ষ অন্য জায়গায় শুরু করবে।</span>"><span><b>Plant your banner.</b> Click any village to start. Six rivals spawn elsewhere.</span></li>
             <li data-bn="<span><b>ফ্রন্ট এগিয়ে নিন।</b> পাশের নিরপেক্ষ এলাকা বা প্রতিপক্ষে ক্লিক করে আক্রমণ দিন। সৈন্য শেষ না হওয়া পর্যন্ত আপনার বাহিনী গ্রামের পর গ্রাম দখল করবে।</span>"><span><b>Push the front.</b> Click neutral land or a rival next to you and Attack. Your troops sweep across village after village until they run out.</span></li>
-            <li data-bn="<span><b>জেলা দখল করুন।</b> কোনো জেলার সব গ্রাম নিলে সেখানে শহর, বিমানঘাঁটি, নৌঘাঁটি, প্রতিরক্ষা বা ক্ষেপণাস্ত্র ঘাঁটি গড়া যাবে, তারপর বিমান, নৌ ও ক্ষেপণাস্ত্র বাহিনী তৈরি করুন।</span>"><span><b>Secure districts.</b> Take every village in a district to build a City, Airport, Port, Defense or Missile silo there, then train air, naval and missile forces.</span></li>
+            <li data-bn="<span><b>উপজেলা দখল করুন।</b> কোনো উপজেলার সব গ্রাম নিলে সেখানে শহর, বিমানঘাঁটি, নৌঘাঁটি, প্রতিরক্ষা বা ক্ষেপণাস্ত্র ঘাঁটি গড়া যাবে, তারপর বিমান, নৌ ও ক্ষেপণাস্ত্র বাহিনী তৈরি করুন।</span>"><span><b>Secure upazilas.</b> Take every village in an upazila to build a City, Air base, Naval base, Defense or Missile base there, then train air, naval and missile forces.</span></li>
             <li data-bn="<span><b>মানচিত্রের ৭৫%</b> দখল করুন, অথবা সব প্রতিপক্ষকে নির্মূল করুন — জয় আপনার।</span>"><span><b>Hold 75%</b> of the map, or wipe out every rival, to win.</span></li>
           </ol>
           <div class="mapwrap" id="mapwrap">
@@ -180,15 +180,20 @@
           <div class="dmeter"><i id="dbar"></i></div>
           <p id="dmeta"></p>
           <div class="dres" id="dres"></div>
-          <div class="builds" id="builds"></div>
-          <p class="dhint" id="dhint"></p>
+          <div class="zcard">
+            <div class="dc-head"><b id="zname">Upazila</b><span id="zshare"></span></div>
+            <div class="dmeter"><i id="zbar"></i></div>
+            <p class="zcount" id="zcount"></p>
+            <div class="builds" id="builds"></div>
+            <p class="dhint" id="dhint"></p>
+          </div>
         </div>
         <p id="status" role="status"></p>
       </section>
 
       <section class="panel districts" data-tab="districts">
         <div class="section-title"><h2 data-bn="জেলাসমূহ">Districts</h2><span id="dcount"></span></div>
-        <p class="dnote" data-bn="কোনো জেলার সব গ্রাম দখল করলে সেখানে শহর, বিমানঘাঁটি, নৌঘাঁটি, প্রতিরক্ষা বা ক্ষেপণাস্ত্র ঘাঁটি গড়া যায়। কোনো সারিতে ক্লিক করলে সেখানে যাবে।">Hold every village in a district to build a city, airport, port, defense or missile silo there. Click a row to jump to it.</p>
+        <p class="dnote" data-bn="জেলার সম্পদ পেতে অর্ধেকের বেশি দখল করুন। স্থাপনা গড়া হয় উপজেলায়: কোনো উপজেলার সব গ্রাম দখল করলে সেখানে নির্মাণ করা যায়। কোনো সারিতে ক্লিক করলে সেখানে যাবে।">Hold over half a district to earn its resource. Buildings go in upazilas: take every village in one to build there. Click a row to jump to it.</p>
         <div id="dlist" class="dlist"></div>
       </section>
 
@@ -212,7 +217,7 @@
       </section>
     </aside>
   </main>
-  <script src="geo.js?v=12"></script>
-  <script src="game.js?v=12"></script>
+  <script src="geo.js?v=13"></script>
+  <script src="game.js?v=13"></script>
 </body>
 </html>
