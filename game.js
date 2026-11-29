@@ -91,6 +91,84 @@ const DIST_RES = {
   Rajshahi: ['mango'], Chapainawabganj: ['mango'], Bandarban: ['tourism'], Rangamati: ['tourism'],
 };
 
+// District wonders: one landmark per district, buildable once you hold the whole district.
+// Whoever controls the district (holds more than half) owns its wonder and gets the bonus.
+const WONDER_COST = 300;
+const WONDER_FX = {gold: {gold: 5}, growth: {growth: .08}, def: {def: 20}};
+const WONDERS = {
+  Dhaka: ['Lalbagh Fort', 'লালবাগ কেল্লা', 'def'],
+  Gazipur: ['Bhawal National Park', 'ভাওয়াল জাতীয় উদ্যান', 'growth'],
+  Narayanganj: ['Panam Nagar, Sonargaon', 'পানাম নগর, সোনারগাঁ', 'gold'],
+  Tangail: ['Atia Mosque', 'আতিয়া মসজিদ', 'growth'],
+  Faridpur: ['Jasimuddin’s House', 'জসীমউদ্দীনের বাড়ি', 'growth'],
+  Narsingdi: ['Wari-Bateshwar', 'উয়ারী-বটেশ্বর', 'gold'],
+  Kishoreganj: ['Sholakia Eidgah', 'শোলাকিয়া ঈদগাহ', 'growth'],
+  Manikganj: ['Baliati Palace', 'বালিয়াটি জমিদার বাড়ি', 'gold'],
+  Madaripur: ['Shakuni Lake', 'শকুনি লেক', 'growth'],
+  Gopalganj: ['Orakandi Thakurbari', 'ওড়াকান্দি ঠাকুরবাড়ি', 'growth'],
+  Shariatpur: ['Padma Bridge', 'পদ্মা সেতু', 'gold'],
+  Munshiganj: ['Idrakpur Fort', 'ইদ্রাকপুর কেল্লা', 'def'],
+  Rajbari: ['Goalanda Ghat', 'গোয়ালন্দ ঘাট', 'gold'],
+  Chattogram: ['Karnaphuli Tunnel', 'কর্ণফুলী টানেল', 'gold'],
+  "Cox's Bazar": ['Cox’s Bazar Sea Beach', 'কক্সবাজার সমুদ্র সৈকত', 'gold'],
+  Cumilla: ['Shalban Vihara', 'শালবন বিহার', 'gold'],
+  Feni: ['Muhuri Project', 'মুহুরী প্রজেক্ট', 'growth'],
+  Noakhali: ['Gandhi Ashram', 'গান্ধী আশ্রম', 'growth'],
+  Brahmanbaria: ['Kal Bhairab Temple', 'কালভৈরব মন্দির', 'growth'],
+  Rangamati: ['Kaptai Lake Hanging Bridge', 'কাপ্তাই হ্রদের ঝুলন্ত সেতু', 'gold'],
+  Bandarban: ['Nilgiri', 'নীলগিরি', 'def'],
+  Khagrachhari: ['Alutila Cave', 'আলুটিলা গুহা', 'def'],
+  Chandpur: ['Padma–Meghna Confluence', 'পদ্মা-মেঘনার মোহনা', 'growth'],
+  Lakshmipur: ['Khoa Sagar Dighi', 'খোয়া সাগর দিঘি', 'growth'],
+  Rajshahi: ['Puthia Temples', 'পুঠিয়া মন্দির', 'gold'],
+  Bogura: ['Mahasthangarh', 'মহাস্থানগড়', 'def'],
+  Pabna: ['Hardinge Bridge', 'হার্ডিঞ্জ ব্রিজ', 'gold'],
+  Naogaon: ['Paharpur Buddhist Vihara', 'পাহাড়পুর বৌদ্ধ বিহার', 'gold'],
+  Natore: ['Uttara Ganabhaban', 'উত্তরা গণভবন', 'gold'],
+  Sirajganj: ['Jamuna Bridge', 'যমুনা সেতু', 'gold'],
+  Chapainawabganj: ['Choto Sona Mosque', 'ছোট সোনা মসজিদ', 'growth'],
+  Joypurhat: ['Joypurhat Sugar Mill', 'জয়পুরহাট চিনিকল', 'gold'],
+  Khulna: ['Rupsha Bridge', 'রূপসা সেতু', 'gold'],
+  Bagerhat: ['Sixty Dome Mosque', 'ষাট গম্বুজ মসজিদ', 'growth'],
+  Satkhira: ['Sundarbans', 'সুন্দরবন', 'def'],
+  Jashore: ['Benapole Land Port', 'বেনাপোল স্থলবন্দর', 'gold'],
+  Kushtia: ['Lalon’s Akhra', 'লালনের আখড়া', 'growth'],
+  Jhenaidah: ['Naldanga Temples', 'নলডাঙ্গা মন্দির', 'growth'],
+  Magura: ['Raja Sitaram’s Palace', 'রাজা সীতারামের রাজবাড়ি', 'def'],
+  Chuadanga: ['Carew & Co., Darshana', 'কেরু অ্যান্ড কোং, দর্শনা', 'gold'],
+  Meherpur: ['Mujibnagar Memorial', 'মুজিবনগর স্মৃতিসৌধ', 'def'],
+  Narail: ['S. M. Sultan Museum', 'এস এম সুলতান সংগ্রহশালা', 'gold'],
+  Barishal: ['Durga Sagar', 'দুর্গাসাগর', 'growth'],
+  Patuakhali: ['Kuakata Beach', 'কুয়াকাটা সৈকত', 'gold'],
+  Bhola: ['Monpura Island', 'মনপুরা দ্বীপ', 'growth'],
+  Pirojpur: ['Rayerkathi Zamindar Bari', 'রায়েরকাঠি জমিদার বাড়ি', 'gold'],
+  Barguna: ['Tengragiri Forest', 'টেংরাগিরি বন', 'def'],
+  Jhalokathi: ['Bhimruli Floating Market', 'ভীমরুলী ভাসমান বাজার', 'gold'],
+  Sylhet: ['Shah Jalal’s Dargah', 'হযরত শাহজালালের মাজার', 'growth'],
+  Moulvibazar: ['Lawachara National Park', 'লাউয়াছড়া জাতীয় উদ্যান', 'growth'],
+  Habiganj: ['Satchari National Park', 'সাতছড়ি জাতীয় উদ্যান', 'def'],
+  Sunamganj: ['Tanguar Haor', 'টাঙ্গুয়ার হাওর', 'growth'],
+  Rangpur: ['Tajhat Palace', 'তাজহাট জমিদার বাড়ি', 'gold'],
+  Dinajpur: ['Kantajew Temple', 'কান্তজিউ মন্দির', 'gold'],
+  Kurigram: ['Chilmari River Port', 'চিলমারী নদীবন্দর', 'gold'],
+  Lalmonirhat: ['Tin Bigha Corridor', 'তিনবিঘা করিডোর', 'def'],
+  Nilphamari: ['Teesta Barrage', 'তিস্তা ব্যারেজ', 'growth'],
+  Gaibandha: ['Bardhan Kuthi', 'বর্ধনকুঠি', 'def'],
+  Thakurgaon: ['Balia Mosque', 'বালিয়া মসজিদ', 'growth'],
+  Panchagarh: ['Kanchenjunga View, Tetulia', 'তেঁতুলিয়া থেকে কাঞ্চনজঙ্ঘা', 'gold'],
+  Mymensingh: ['Shashi Lodge', 'শশী লজ', 'gold'],
+  Jamalpur: ['Lauchapra Hills', 'লাউচাপড়া পাহাড়', 'def'],
+  Netrokona: ['Birishiri Clay Hills', 'বিরিশিরির চীনামাটির পাহাড়', 'gold'],
+  Sherpur: ['Gajni Hills', 'গজনী অবকাশ', 'def'],
+};
+const wonderOf = k => WONDERS[dinfo[k]?.en];
+const wonderName = k => { const w = wonderOf(k); return w ? L(w[0], w[1]) : ''; };
+const wonderBonus = k => {
+  const t = wonderOf(k)?.[2];
+  return t === 'gold' ? L('+5 gold', '+৫ সোনা') : t === 'growth' ? L('+8% troop growth', '+৮% সৈন্য বৃদ্ধি')
+    : t === 'def' ? L('+20 troops to take each village in the district', 'জেলার প্রতিটি গ্রাম নিতে +২০ সৈন্য লাগে') : '';
+};
+
 // Which base each unit needs, and how many of that unit one base supports.
 const NEEDS = {tank: 'barracks', fighter: 'airport', bomber: 'airport', gunboat: 'port', frigate: 'port', missile: 'silo', launcher: 'defense'};
 const PER_BASE = {tank: 6, fighter: 4, bomber: 3, gunboat: 5, frigate: 3, missile: 4, launcher: 4};
@@ -735,10 +813,11 @@ function mapTexts() {
 let conquerAll = false;
 let canKeep = false; // won, but villages remain: the player may keep playing
 let mil, attacks = [], owned = [];
+let wonders = [];  // per district: 1 once its wonder is built
 let zbuild = [], zoneOwn = new Int32Array(0), distOwn = new Int32Array(0), selDistrict = -1, selZone = -1;
 let factions, started, paused, over, speed, selected, hovered, ticks, stats, history, eliminated, difficulty, logs;
 let dirty = true, logDirty = true;
-let playerBorders = new Set(), playerHasPort = false, borderDistricts = new Set();
+let playerBorders = new Set(), playerHasPort = false, borderDistricts = new Set(), borderZones = new Set();
 let lastClick = {v: null, t: 0};
 let lastAlert = 0;
 let helpWasPaused = false;
@@ -756,6 +835,7 @@ function reset() {
   factions = names.map((_, i) => ({troops: i ? 180 : d.start, gold: 100, cooldown: 0, units: {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}, navalCd: 0, airCd: 0}));
   owned = names.map(() => 0);
   zbuild = zinfo.map(() => ({}));
+  wonders = dinfo.map(() => 0);
   zoneOwn = new Int32Array(zinfo.length * names.length);
   distOwn = new Int32Array(dinfo.length * names.length);
   selDistrict = selZone = -1;
@@ -899,6 +979,14 @@ function standings() {
     if (o < 0) continue;
     for (const r of di.res) { counts[o].resGold += RESOURCES[r].gold || 0; counts[o].resGrowth += RESOURCES[r].growth || 0; }
   }
+  for (const [k, built] of wonders.entries()) {
+    if (!built) continue;
+    const o = controller(k), fx = WONDER_FX[wonderOf(k)?.[2]];
+    if (o < 0 || !fx) continue;
+    counts[o].wonders = (counts[o].wonders || 0) + 1;
+    counts[o].resGold += fx.gold || 0;
+    counts[o].resGrowth += fx.growth || 0;
+  }
   for (const b of zbuild) {
     if (b.city >= 0) counts[b.city].cities++;
     if (b.defense >= 0) counts[b.defense].defenses++;
@@ -927,6 +1015,7 @@ function captureCost(v, attacker = 0, mode = 'land') {
     cost = 24 + Math.ceil(v.size / 5) + Math.min(30, Math.floor(density * 1.5));
     const b = zbuild[v.zone];
     if (b.defense === v.owner) cost += 25;
+    if (wonders[v.district] && wonderOf(v.district)?.[2] === 'def' && controller(v.district) === v.owner) cost += 20;
     if (b.city === v.owner) cost += 10;
     if (v.owner === 0 && attacker > 0 && v.waterside) cost += Math.min(5, mil.units.frigate) * 8;
     else if (v.owner > 0 && attacker !== v.owner && v.waterside) cost += Math.min(5, factions[v.owner].units?.frigate || 0) * 8;
@@ -939,19 +1028,22 @@ function captureCost(v, attacker = 0, mode = 'land') {
 
 // ---------- Fronts (attacks) ----------
 // District conquest: take every village in district k that isn't yours, whoever owns it.
-function districtFront(k, attacker) {
+const inArea = (kind, id, v) => kind === 'z' ? v.zone === id : v.district === id;
+function areaFront(kind, id, attacker) {
   const list = [];
-  for (const v of villages) if (v.district === k && v.owner !== attacker && v.neighbors.some(n => n.owner === attacker)) list.push(v);
+  for (const v of villages) if (inArea(kind, id, v) && v.owner !== attacker && v.neighbors.some(n => n.owner === attacker)) list.push(v);
   return list;
 }
-function districtEstimate(k, attacker = 0) {
+function areaEstimate(kind, id, attacker = 0) {
   let sum = 0;
-  for (const v of villages) if (v.district === k && v.owner !== attacker) sum += captureCost(v, attacker);
+  for (const v of villages) if (inArea(kind, id, v) && v.owner !== attacker) sum += captureCost(v, attacker);
   return Math.ceil(sum);
 }
+const districtEstimate = (k, attacker = 0) => areaEstimate('d', k, attacker);
+const areaName = (kind, id) => kind === 'z' ? L(zinfo[id].name + ' upazila', zinfo[id].name + ' উপজেলা') : L(dinfo[id].name + ' district', dinfo[id].name + ' জেলা');
 
 // Attack `target` (owner id, -1 = neutral). With a focus point the front drives toward it, nearest villages first.
-function launchAttack(attacker, target, troops, from = null, paid = false, focus = null, district = null) {
+function launchAttack(attacker, target, troops, from = null, paid = false, focus = null, district = null, zone = null) {
   if (troops < 1 || (target !== null && atPeace(attacker, target))) return null;
   if (!paid) factions[attacker].troops -= troops;
   if (attacker > 0 && target === 0 && Math.random() < repelChance()) {
@@ -963,16 +1055,17 @@ function launchAttack(attacker, target, troops, from = null, paid = false, focus
     troops = Math.floor(troops / 2);
     log(L(names[target] + '’s fighters intercepted your attack, halving it.', names[target] + '-এর যুদ্ধবিমান আপনার আক্রমণ অর্ধেক করে দিল।'), target, false, true);
   }
-  let a = attacks.find(x => x.attacker === attacker && (district !== null ? x.district === district : x.district == null && x.target === target));
+  let a = attacks.find(x => x.attacker === attacker && (zone !== null ? x.zone === zone : district !== null ? x.district === district : x.district == null && x.zone == null && x.target === target));
   const isNew = !a;
-  if (isNew) a = {attacker, target, district, troops: 0, heap: new Heap(), seen: new Set(), taken: 0, focus, order: 0};
+  if (isNew) a = {attacker, target, district, zone, troops: 0, heap: new Heap(), seen: new Set(), taken: 0, focus, order: 0};
   else if (focus) {
     a.focus = focus;
     for (const v of a.heap.drain()) a.heap.push(v, prio(a, v));
   }
   const enqueue = v => { if (wants(a, v) && !a.seen.has(v)) { a.seen.add(v); a.heap.push(v, prio(a, v)); } };
   if (from) for (const s of from) for (const n of s.neighbors) enqueue(n);
-  else if (isNew && district !== null) for (const v of districtFront(district, attacker)) enqueue(v);
+  else if (isNew && zone !== null) for (const v of areaFront('z', zone, attacker)) enqueue(v);
+  else if (isNew && district !== null) for (const v of areaFront('d', district, attacker)) enqueue(v);
   else if (isNew) for (const v of villages) if (v.owner === target && v.neighbors.some(n => n.owner === attacker)) enqueue(v);
   if (isNew) {
     if (!a.heap.size) { factions[attacker].troops += troops; return null; }
@@ -988,7 +1081,8 @@ function launchAttack(attacker, target, troops, from = null, paid = false, focus
   return a;
 }
 
-const wants = (a, v) => !atPeace(a.attacker, v.owner) && (a.district != null ? v.district === a.district && v.owner !== a.attacker : v.owner === a.target);
+const wants = (a, v) => !atPeace(a.attacker, v.owner) && (a.zone != null ? v.zone === a.zone && v.owner !== a.attacker
+  : a.district != null ? v.district === a.district && v.owner !== a.attacker : v.owner === a.target);
 
 function prio(a, v) {
   if (!a.focus) return a.order++;
@@ -1019,9 +1113,10 @@ function endAttack(a, recalled) {
   attacks = attacks.filter(x => x !== a);
   factions[a.attacker].troops += Math.max(0, a.troops);
   if (a.attacker === 0) {
-    const what = a.district != null ? L(dinfo[a.district].name + ' district', dinfo[a.district].name + ' জেলা') : ownerName(a.target);
+    const area = a.zone != null ? areaName('z', a.zone) : a.district != null ? areaName('d', a.district) : null;
+    const what = area || ownerName(a.target);
     log(L((recalled ? 'Recalled attack on ' : 'Attack on ') + what + (recalled ? '' : ' ended') + ': +' + fmt(a.taken) + ' villages.',
-      (a.district != null ? dinfo[a.district].name + ' জেলায়' : ownerName(a.target) + '-এর বিরুদ্ধে') + (recalled ? ' আক্রমণ ফিরিয়ে আনা হলো' : ' আক্রমণ শেষ') + ': +' + fmt(a.taken) + 'টি গ্রাম।'), 0);
+      (area ? area + 'য়' : ownerName(a.target) + '-এর বিরুদ্ধে') + (recalled ? ' আক্রমণ ফিরিয়ে আনা হলো' : ' আক্রমণ শেষ') + ': +' + fmt(a.taken) + 'টি গ্রাম।'), 0);
   } else if (a.target === 0 && a.taken) {
     log(L(names[a.attacker] + ' took ' + fmt(a.taken) + ' of your villages.', names[a.attacker] + ' আপনার ' + fmt(a.taken) + 'টি গ্রাম দখল করেছে।'), a.attacker, false, true);
   }
@@ -1156,22 +1251,59 @@ function doAttack(v = selected) {
 }
 
 const canConquer = k => active() && k >= 0 && !!dinfo[k] && !secured(k, 0) && borderDistricts.has(k);
+const canConquerZ = z => active() && z >= 0 && !!zinfo[z] && !zsecured(z, 0) && borderZones.has(z);
 
-function doConquer(k = selDistrict) {
-  if (!canConquer(k)) {
-    if (k >= 0 && active() && !secured(k, 0)) { $('status').textContent = L(`${dinfo[k].name} doesn’t touch your land yet — push closer or use a naval landing.`, `${dinfo[k].name} এখনো আপনার এলাকার পাশে নয় — কাছে এগোন বা নৌ-অবতরণ করুন।`); sound('deny'); }
+// Send just enough troops (or your committed share, if less) to take a whole upazila or district.
+function doConquer(id = selDistrict, kind = 'd') {
+  const info = kind === 'z' ? zinfo[id] : dinfo[id];
+  const ok = kind === 'z' ? canConquerZ(id) : canConquer(id);
+  const name = info?.name;
+  if (!ok) {
+    if (info && active() && !(kind === 'z' ? zsecured(id, 0) : secured(id, 0))) { $('status').textContent = L(`${name} doesn’t touch your land yet — push closer or use a naval landing.`, `${name} এখনো আপনার এলাকার পাশে নয় — কাছে এগোন বা নৌ-অবতরণ করুন।`); sound('deny'); }
     return;
   }
-  const need = districtEstimate(k);
+  const need = areaEstimate(kind, id);
   const troops = Math.min(Math.floor(factions[0].troops * ratio()), Math.ceil(need * 1.1));
   if (troops < 20) { $('status').textContent = L('Not enough troops — raise the slider or wait.', 'যথেষ্ট সৈন্য নেই — স্লাইডার বাড়ান বা অপেক্ষা করুন।'); sound('deny'); return; }
-  const c = dinfo[k].center;
-  launchAttack(0, null, troops, null, false, c ? {x: c.x, y: c.y} : null, k);
+  const c = info.center;
+  launchAttack(0, null, troops, null, false, c ? {x: c.x, y: c.y} : null, kind === 'd' ? id : null, kind === 'z' ? id : null);
   if (c) { march(0, c); ring(c, colors[0], 800); floatText(c, '⚔ ' + fmt(troops), '#ffffff'); }
   $('status').textContent = troops >= need
-    ? L(`Sent ${fmt(troops)} troops to take all of ${dinfo[k].name}.`, `পুরো ${dinfo[k].name} দখলে ${fmt(troops)} সৈন্য পাঠানো হলো।`)
-    : L(`Sent ${fmt(troops)} of ~${fmt(need)} troops needed for ${dinfo[k].name}. It will take part of it.`, `${dinfo[k].name}-এর জন্য দরকার ~${fmt(need)}, পাঠানো হলো ${fmt(troops)}। এতে আংশিক দখল হবে।`);
+    ? L(`Sent ${fmt(troops)} troops to take all of ${areaName(kind, id)}.`, `পুরো ${areaName(kind, id)} দখলে ${fmt(troops)} সৈন্য পাঠানো হলো।`)
+    : L(`Sent ${fmt(troops)} of ~${fmt(need)} troops needed for ${areaName(kind, id)}. It will take part of it.`, `${areaName(kind, id)}-এর জন্য দরকার ~${fmt(need)}, পাঠানো হলো ${fmt(troops)}। এতে আংশিক দখল হবে।`);
   sound('capture');
+  updatePanel();
+}
+const conquerHere = () => { const z = selected ? selected.zone : selZone; if (z >= 0) doConquer(z, 'z'); };
+const conquerDistrictHere = () => doConquer(selected ? selected.district : selDistrict, 'd');
+
+// ---------- Wonders ----------
+function canWonder(k, o = 0) {
+  if (!active() || k < 0 || !wonderOf(k)) return 'run';
+  if (wonders[k]) return 'built';
+  if (!secured(k, o)) return 'hold';
+  if (factions[o].gold < WONDER_COST) return 'gold';
+  return '';
+}
+function buildWonder(k = selDistrict, o = 0) {
+  if (canWonder(k, o)) { if (!o) sound('deny'); return; }
+  factions[o].gold -= WONDER_COST;
+  wonders[k] = 1;
+  dirty = true;
+  const c = dinfo[k].center;
+  if (c) {
+    const [x, y] = center(c);
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, v = .05 + Math.random() * .15;
+      particle({k: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .05, r: 2.4, c: i % 3 ? '#ffe58a' : '#ffffff', t: performance.now(), d: 900 + Math.random() * 700});
+    }
+    ring(c, '#ffe58a', 1200);
+    ring(c, '#ffe58a', 1200, 300);
+  }
+  banner(L('Wonder: ' + wonderName(k), 'বিস্ময়: ' + wonderName(k)), o ? colors[o] : '#f6c95c');
+  log(L(`${o ? names[o] + ' completed' : 'You completed'} the ${wonderName(k)} in ${dinfo[k].name}: ${wonderBonus(k)}.`,
+    `${o ? names[o] : 'আপনি'} ${dinfo[k].name}-এ ${wonderName(k)} নির্মাণ ${o ? 'করেছে' : 'করলেন'}: ${wonderBonus(k)}।`), o, true);
+  if (!o) { sound('win'); $('status').textContent = L(`${wonderName(k)} built. Hold over half of ${dinfo[k].name} to keep it.`, `${wonderName(k)} নির্মিত। ধরে রাখতে ${dinfo[k].name}-এর অর্ধেকের বেশি দখলে রাখুন।`); }
   updatePanel();
 }
 
@@ -1385,6 +1517,10 @@ function doMissile(v = selected) {
 function aiBuild(o, d) {
   const f = factions[o];
   if (Math.random() > d.cityP * 4) return;
+  if (f.gold >= WONDER_COST + 60 && Math.random() < .5) {
+    const k = dinfo.findIndex((_, i) => !canWonder(i, o));
+    if (k >= 0) { buildWonder(k, o); return; }
+  }
   const mine = [];
   for (let z = 0; z < zinfo.length; z++) if (zsecured(z, o)) mine.push(z);
   if (!mine.length) return;
@@ -1625,7 +1761,7 @@ function snapshot() {
   villages.forEach((v, i) => { own[i] = v.owner + 1; });
   return {
     v: 2, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll,
-    factions: fac, owners: toB64(own), zbuild, mil, stats, history, logs: logs.slice(0, 40),
+    factions: fac, owners: toB64(own), zbuild, wonders, mil, stats, history, logs: logs.slice(0, 40),
     eliminated: [...eliminated], shaken: villages.filter(v => v.shaken > ticks).map(v => [v.id, v.shaken]),
     world: worldState(), savedAt: Date.now(),
   };
@@ -1655,6 +1791,7 @@ function resumeGame() {
   });
   for (const [id, until] of s.shaken) villages[id].shaken = until;
   ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll;
+  if (s.wonders) wonders = s.wonders;
   if (s.zbuild) zbuild = s.zbuild;
   else (s.dbuild || []).forEach((b, k) => { const c = dinfo[k]?.center; if (c) Object.assign(zbuild[c.zone], b); });
   factions = s.factions; mil = s.mil; stats = s.stats; history = s.history; logs = s.logs;
@@ -1981,6 +2118,28 @@ function drawTank(x, y, ang, color, L) {
   ctx.restore();
 }
 
+// A small golden temple: roof, columns and base, ringed in its holder's colour.
+function drawWonder(x, y, o, sz, pulse) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 0, sz * (1.05 + pulse * .12), 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 229, 138, .18)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, sz * .9, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(8, 22, 24, .9)';
+  ctx.fill();
+  ctx.lineWidth = sz * .14;
+  ctx.strokeStyle = o >= 0 ? colors[o] : '#ffe58a';
+  ctx.stroke();
+  ctx.fillStyle = '#ffe58a';
+  ctx.beginPath(); ctx.moveTo(-sz * .55, -sz * .2); ctx.lineTo(0, -sz * .58); ctx.lineTo(sz * .55, -sz * .2); ctx.closePath(); ctx.fill();
+  for (const cx of [-.38, -.13, .13, .38]) ctx.fillRect(cx * sz - sz * .06, -sz * .14, sz * .12, sz * .46);
+  ctx.fillRect(-sz * .55, sz * .34, sz * 1.1, sz * .12);
+  ctx.restore();
+}
+
 function drawRocket(x, y, ang, color, L) {
   ctx.save();
   ctx.translate(x, y);
@@ -2300,13 +2459,15 @@ function refreshLists() {
   dirty = false;
   playerBorders = new Set();
   borderDistricts = new Set();
+  borderZones = new Set();
   playerHasPort = false;
   if (!started) return;
   for (const v of villages) {
     if (v.owner !== 0) continue;
     if (v.waterside) playerHasPort = true;
     if (!secured(v.district, 0)) borderDistricts.add(v.district);
-    for (const n of v.neighbors) if (n.owner !== 0) { playerBorders.add(n.owner); borderDistricts.add(n.district); }
+    if (!zsecured(v.zone, 0)) borderZones.add(v.zone);
+    for (const n of v.neighbors) if (n.owner !== 0) { playerBorders.add(n.owner); borderDistricts.add(n.district); borderZones.add(n.zone); }
   }
 }
 
@@ -2508,6 +2669,11 @@ function frame(now) {
   }
   ctx.textAlign = 'start';
   ctx.textBaseline = 'alphabetic';
+  for (const [k, built] of wonders.entries()) {
+    if (!built || !dinfo[k].center) continue;
+    const [cx, cy] = center(dinfo[k].center);
+    drawWonder(cx, cy - 16 * px, controller(k), 13 * px * spriteK(), pulse);
+  }
 
   // Labels
   for (const city of cities) {
@@ -2739,7 +2905,7 @@ function describe(v) {
   else if (v.owner === 0) {
     hint = zsecured(z, 0) ? L('Upazila secured: build in the Orders tab', 'উপজেলা দখলে: আদেশ ট্যাবে নির্মাণ করুন') : L(`Take the rest of ${zinfo[z].name} upazila to build there`, `নির্মাণ করতে ${zinfo[z].name} উপজেলার বাকিটা দখল করুন`);
   } else if (playerBorders.has(v.owner)) {
-    hint = L(`Double-click (or D) to conquer all of ${v.districtName} · C pushes toward here`, `পুরো ${v.districtName} দখলে ডাবল-ক্লিক (বা D) · C চাপলে এদিকে এগোবে`);
+    hint = L(`Double-click (or D) to conquer ${zinfo[v.zone].name} upazila · C pushes toward here`, `${zinfo[v.zone].name} উপজেলা দখলে ডাবল-ক্লিক (বা D) · C চাপলে এদিকে এগোবে`);
   } else if (v.owner > 0 && atPeace(0, v.owner)) {
     hint = L(`Truce with ${names[v.owner]} — declare war in Ranks to attack`, `${names[v.owner]}-এর সঙ্গে যুদ্ধবিরতি — আক্রমণ করতে র‍্যাংক ট্যাবে যুদ্ধ ঘোষণা করুন`);
     bad = true;
@@ -2824,7 +2990,7 @@ function updatePanel() {
   updateConquer();
   const incoming = attacks.filter(a => a.target === 0);
   $('fronts').innerHTML = mineAtt.map((a, i) => `<div class="front"><i class="dot" style="background:${a.district != null ? '#fff0aa' : a.target < 0 ? '#aebf93' : colors[a.target]}"></i>
-      <span>→ ${esc(a.district != null ? dinfo[a.district].name : ownerName(a.target))}</span><b>${fmt(a.troops)}</b><small>+${fmt(a.taken)}</small><button data-recall="${i}" title="${L('Recall troops', 'সৈন্য ফেরান')}">✕</button></div>`).join('')
+      <span>→ ${esc(a.zone != null ? zinfo[a.zone].name : a.district != null ? dinfo[a.district].name : ownerName(a.target))}</span><b>${fmt(a.troops)}</b><small>+${fmt(a.taken)}</small><button data-recall="${i}" title="${L('Recall troops', 'সৈন্য ফেরান')}">✕</button></div>`).join('')
     + incoming.map(a => `<div class="front bad"><i class="dot" style="background:${colors[a.attacker]}"></i>
       <span>← ${names[a.attacker]}</span><b>${fmt(a.troops)}</b><small>−${fmt(a.taken)}</small></div>`).join('');
 
@@ -2858,7 +3024,8 @@ function forceLine(o) {
   if (!u) return '';
   const parts = Object.entries(FORCE_ICONS).filter(([k]) => u[k] > 0).map(([k, ic]) => `<span title="${UNITS[k].name}">${ic}${N(u[k])}</span>`);
   const bases = ['barracks', 'airport', 'port', 'silo'].filter(k => hasBuilding(o, k)).map(k => BUILDINGS[k].glyph).join('');
-  return (bases ? `<span class="bases" title="${L('Bases', 'ঘাঁটি')}">${bases}</span>` : '') + parts.join('');
+  const w = wonders.reduce((a, b, k) => a + (b && controller(k) === o ? 1 : 0), 0);
+  return (w ? `<span class="wmark" title="${L('Wonders', 'বিস্ময়')}">🏛${N(w)}</span>` : '') + (bases ? `<span class="bases" title="${L('Bases', 'ঘাঁটি')}">${bases}</span>` : '') + parts.join('');
 }
 
 // ---------- Armed forces panel ----------
@@ -2916,15 +3083,15 @@ function updateForces() {
 // ---------- District card & list ----------
 function updateConquer() {
   const btn = $('conquerd');
-  const k = selected ? selected.district : selDistrict;
-  if (k < 0 || !dinfo[k] || !started) { btn.disabled = true; $('conqlabel').textContent = L('Conquer district', 'জেলা দখল'); $('conqinfo').textContent = L('Select a district next to you', 'পাশের একটি জেলা বেছে নিন'); return; }
-  const ok = canConquer(k);
+  const z = selected ? selected.zone : selZone;
+  if (z < 0 || !zinfo[z] || !started) { btn.disabled = true; $('conqlabel').textContent = L('Conquer upazila', 'উপজেলা দখল'); $('conqinfo').textContent = L('Select an upazila next to you', 'পাশের একটি উপজেলা বেছে নিন'); return; }
+  const ok = canConquerZ(z), name = zinfo[z].name;
   btn.disabled = !ok;
-  $('conqlabel').textContent = secured(k, 0) ? L(dinfo[k].name + ' is yours', dinfo[k].name + ' আপনার') : L('Conquer ' + dinfo[k].name, 'দখল: ' + dinfo[k].name);
-  if (secured(k, 0)) { $('conqinfo').textContent = L('Secured — build in its upazilas below', 'দখলে — নিচে উপজেলায় নির্মাণ করুন'); return; }
-  const need = districtEstimate(k);
+  $('conqlabel').textContent = zsecured(z, 0) ? L(name + ' is yours', name + ' আপনার') : L('Conquer ' + name, 'দখল: ' + name);
+  if (zsecured(z, 0)) { $('conqinfo').textContent = L('Secured — build in the card below', 'দখলে — নিচের কার্ডে নির্মাণ করুন'); return; }
+  const need = areaEstimate('z', z);
   const send = Math.min(committedTroops(), Math.ceil(need * 1.1));
-  $('conqinfo').textContent = ok ? L(`~${fmt(need)} troops needed · sends ${fmt(send)}`, `দরকার ~${fmt(need)} সৈন্য · যাবে ${fmt(send)}`) + (send >= need ? ' ✓' : '') : L('Not touching your land', 'আপনার এলাকার পাশে নয়');
+  $('conqinfo').textContent = ok ? L(`Upazila · ~${fmt(need)} troops · sends ${fmt(send)}`, `উপজেলা · ~${fmt(need)} সৈন্য · যাবে ${fmt(send)}`) + (send >= need ? ' ✓' : '') : L('Not touching your land', 'আপনার এলাকার পাশে নয়');
 }
 
 function renderBuildButtons() {
@@ -2969,6 +3136,28 @@ function updateDistrict() {
     : `<span class="ctl">${L('No special resource', 'বিশেষ সম্পদ নেই')}</span>`;
   $('dmeta').textContent = L(`${DIVS[di.div]} division · ${fmt(di.total)} villages · ${fmt(di.km2)} km²`, `${divName(di.div)} বিভাগ · ${fmt(di.total)}টি গ্রাম · ${fmt(di.km2)} বর্গকিমি`)
     + (best > 0 ? L(` · led by ${names[lead]}`, ` · এগিয়ে ${names[lead]}`) : '') + (di.waterside ? L(' · waterside', ' · নদী/উপকূল') : '');
+  // Whole district: conquer it in one order, and its wonder
+  const dok = canConquer(k);
+  $('conqdist').hidden = secured(k, 0);
+  $('conqdist').disabled = !dok;
+  if (!secured(k, 0)) {
+    const need = districtEstimate(k);
+    $('conqdist').textContent = dok ? L(`⚔ Conquer all of ${di.name} · ~${fmt(need)} troops (Shift+D)`, `⚔ পুরো ${di.name} দখল · ~${fmt(need)} সৈন্য (Shift+D)`) : L(`⚔ ${di.name} isn’t next to your land yet`, `⚔ ${di.name} এখনো আপনার এলাকার পাশে নয়`);
+  }
+  const w = wonderOf(k);
+  $('wcard').hidden = !w;
+  if (w) {
+    const why = canWonder(k), wo = wonders[k] ? controller(k) : -1;
+    $('wname').textContent = wonderName(k);
+    $('wbonus').textContent = wonderBonus(k);
+    $('wstate').textContent = wonders[k] ? (wo === 0 ? L('Yours ✓', 'আপনার ✓') : wo > 0 ? L('Held by ' + names[wo], names[wo] + '-এর দখলে') : L('Unclaimed', 'কারো দখলে নেই'))
+      : why === 'hold' ? L(`Hold all of ${di.name} to build`, `নির্মাণ করতে পুরো ${di.name} দখল করুন`) : '';
+    $('wstate').style.color = wo >= 0 ? colors[wo] : '';
+    $('wbuild').hidden = !!wonders[k];
+    $('wbuild').disabled = !!why;
+    $('wbuild').textContent = why === 'gold' ? L(`Needs ${WONDER_COST} gold`, `${WONDER_COST} সোনা দরকার`) : L(`Build · ${WONDER_COST} gold`, `নির্মাণ · ${WONDER_COST} সোনা`);
+  }
+
   // Upazila: buildings live here
   if (selected) selZone = selected.zone;
   if (selZone < 0 || zinfo[selZone]?.district !== k) selZone = di.center ? di.center.zone : -1;
@@ -3003,7 +3192,7 @@ function renderDistricts() {
     const icons = di.zones.flatMap(z => Object.entries(zbuild[z])).map(([key, o]) => `<span style="color:${colors[o]}">${BUILDINGS[key].glyph}</span>`).join('');
     return `<div class="drow${k === selDistrict ? ' on' : ''}${secured(k, 0) ? ' sec' : ''}" data-k="${k}">
       <i class="dot" style="background:${lead >= 0 ? colors[lead] : '#aebf93'}"></i>
-      <span class="dn">${esc(di.name)} <span class="dr">${di.res.map(r => RESOURCES[r].icon).join('')}</span></span><span class="di">${icons}</span>
+      <span class="dn">${esc(di.name)} <span class="dr">${di.res.map(r => RESOURCES[r].icon).join('')}${wonders[k] ? `<b class="wmark" title="${esc(wonderName(k))}" style="color:${controller(k) >= 0 ? colors[controller(k)] : '#ffe58a'}">🏛</b>` : ''}</span></span><span class="di">${icons}</span>
       <span class="dbar"><i style="width:${s * 100}%"></i></span><b>${secured(k, 0) ? '✓' : N(Math.round(s * 100)) + '%'}</b>
       ${canConquer(k) ? `<button class="dq" data-conq="${k}" title="${esc(L('Conquer ' + di.name, 'দখল: ' + di.name))}">⚔</button>` : '<span></span>'}</div>`;
   }).join('');
@@ -3060,11 +3249,11 @@ function clickAt(x, y) {
   const v = villageAtPoint(x, y);
   if (!v) { selected = null; selDistrict = selZone = -1; updatePanel(); return; }
   const now = performance.now();
-  if (lastClick.v && lastClick.v.district === v.district && now - lastClick.t < 400 && canConquer(v.district)) {
+  if (lastClick.v && lastClick.v.zone === v.zone && now - lastClick.t < 400 && canConquerZ(v.zone)) {
     lastClick.v = null;
     selected = v;
     selDistrict = v.district;
-    doConquer(v.district);
+    doConquer(v.zone, 'z');
     return;
   }
   lastClick = {v, t: now};
@@ -3138,7 +3327,9 @@ $('zout').onclick = () => zoomAt(cw / 2, ch / 2, 1 / 1.6);
 $('zfit').onclick = resetView;
 
 $('attack').onclick = () => doAttack();
-$('conquerd').onclick = () => doConquer(selected ? selected.district : selDistrict);
+$('conquerd').onclick = conquerHere;
+$('conqdist').onclick = conquerDistrictHere;
+$('wbuild').onclick = () => buildWonder();
 $('landing').onclick = () => doLanding();
 $('airstrike').onclick = () => doAirstrike();
 $('missile').onclick = () => doMissile();
@@ -3272,7 +3463,7 @@ document.addEventListener('keydown', e => {
   if (overlayOpen() && key !== 'h') return;
   if (key === ' ' && tag !== 'BUTTON') { e.preventDefault(); togglePause(); }
   else if (key === 'c') doAttack();
-  else if (key === 'd') doConquer(selected ? selected.district : selDistrict);
+  else if (key === 'd') { if (e.shiftKey) conquerDistrictHere(); else conquerHere(); }
   else if (key === 'l') doLanding();
   else if (key === 'a') doAirstrike();
   else if (key === 'r') doMissile();

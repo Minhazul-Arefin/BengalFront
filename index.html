@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <header class="masthead">
@@ -74,7 +74,7 @@
           <ol class="howto">
             <li data-bn="<span><b>পতাকা গাড়ুন।</b> শুরু করতে যেকোনো গ্রামে ক্লিক করুন। ছয়টি প্রতিপক্ষ অন্য জায়গায় শুরু করবে।</span>"><span><b>Plant your banner.</b> Click any village to start. Six rivals spawn elsewhere.</span></li>
             <li data-bn="<span><b>ফ্রন্ট এগিয়ে নিন।</b> পাশের নিরপেক্ষ এলাকা বা প্রতিপক্ষে ক্লিক করে আক্রমণ দিন। সৈন্য শেষ না হওয়া পর্যন্ত আপনার বাহিনী গ্রামের পর গ্রাম দখল করবে।</span>"><span><b>Push the front.</b> Click neutral land or a rival next to you and Attack. Your troops sweep across village after village until they run out.</span></li>
-            <li data-bn="<span><b>উপজেলা দখল করুন।</b> কোনো উপজেলার সব গ্রাম নিলে সেখানে শহর, বিমানঘাঁটি, নৌঘাঁটি, প্রতিরক্ষা বা ক্ষেপণাস্ত্র ঘাঁটি গড়া যাবে, তারপর বিমান, নৌ ও ক্ষেপণাস্ত্র বাহিনী তৈরি করুন।</span>"><span><b>Secure upazilas.</b> Take every village in an upazila to build a City, Air base, Naval base, Defense or Missile base there, then train air, naval and missile forces.</span></li>
+            <li data-bn="<span><b>উপজেলা দখল করুন।</b> কোনো উপজেলার সব গ্রাম নিলে সেখানে শহর, বিমানঘাঁটি, নৌঘাঁটি, প্রতিরক্ষা বা ক্ষেপণাস্ত্র ঘাঁটি গড়া যাবে, তারপর বিমান, নৌ ও ক্ষেপণাস্ত্র বাহিনী তৈরি করুন। পুরো জেলা দখল করলে তার বিখ্যাত বিস্ময় গড়তে পারবেন।</span>"><span><b>Secure upazilas.</b> Take every village in an upazila to build a City, Air base, Naval base, Defense or Missile base there, then train air, naval and missile forces. Hold a whole district to raise its famous wonder.</span></li>
             <li data-bn="<span><b>মানচিত্রের ৭৫%</b> দখল করুন, অথবা সব প্রতিপক্ষকে নির্মূল করুন — জয় আপনার।</span>"><span><b>Hold 75%</b> of the map, or wipe out every rival, to win.</span></li>
           </ol>
           <div class="mapwrap" id="mapwrap">
@@ -91,8 +91,8 @@
           </div>
           <button id="continue" class="big cont" hidden>Continue campaign</button>
           <button id="go" class="primary big">Choose your start →</button>
-          <p class="keys" data-bn="<span><kbd>Space</kbd> বিরতি</span><span><kbd>D</kbd> / ডাবল-ক্লিক জেলা দখল</span><span><kbd>C</kbd> ক্লিকের দিকে আক্রমণ</span><span><kbd>L</kbd> নৌ-অবতরণ</span><span><kbd>A</kbd> বিমান হামলা</span><span><kbd>R</kbd> ক্ষেপণাস্ত্র</span><span><kbd>1–4</kbd> সৈন্যের ভাগ</span><span><kbd>Scroll</kbd> / <kbd>+ −</kbd> জুম</span><span><kbd>Drag</kbd> সরান</span>">
-            <span><kbd>Space</kbd> pause</span><span><kbd>D</kbd> / double-click conquer district</span><span><kbd>C</kbd> push toward click</span>
+          <p class="keys" data-bn="<span><kbd>Space</kbd> বিরতি</span><span><kbd>D</kbd> / ডাবল-ক্লিক উপজেলা দখল</span><span><kbd>Shift+D</kbd> পুরো জেলা</span><span><kbd>C</kbd> ক্লিকের দিকে আক্রমণ</span><span><kbd>L</kbd> নৌ-অবতরণ</span><span><kbd>A</kbd> বিমান হামলা</span><span><kbd>R</kbd> ক্ষেপণাস্ত্র</span><span><kbd>1–4</kbd> সৈন্যের ভাগ</span><span><kbd>Scroll</kbd> / <kbd>+ −</kbd> জুম</span><span><kbd>Drag</kbd> সরান</span>">
+            <span><kbd>Space</kbd> pause</span><span><kbd>D</kbd> / double-click conquer upazila</span><span><kbd>Shift+D</kbd> whole district</span><span><kbd>C</kbd> push toward click</span>
             <span><kbd>L</kbd> landing</span><span><kbd>A</kbd> airstrike</span><span><kbd>R</kbd> missile</span><span><kbd>1–4</kbd> strength</span>
             <span><kbd>Scroll</kbd> / <kbd>+ −</kbd> zoom</span><span><kbd>Drag</kbd> pan</span>
           </p>
@@ -180,6 +180,12 @@
           <div class="dmeter"><i id="dbar"></i></div>
           <p id="dmeta"></p>
           <div class="dres" id="dres"></div>
+          <button id="conqdist" class="conqdist"></button>
+          <div class="wcard" id="wcard" hidden>
+            <div class="w-head"><span class="w-ico" aria-hidden="true">🏛</span><div><small data-bn="জেলার বিস্ময়">District wonder</small><b id="wname"></b></div></div>
+            <p class="w-bonus" id="wbonus"></p>
+            <div class="w-foot"><span id="wstate"></span><button id="wbuild" class="primary"></button></div>
+          </div>
           <div class="zcard">
             <div class="dc-head"><b id="zname">Upazila</b><span id="zshare"></span></div>
             <div class="dmeter"><i id="zbar"></i></div>
@@ -217,7 +223,7 @@
       </section>
     </aside>
   </main>
-  <script src="geo.js?v=13"></script>
-  <script src="game.js?v=13"></script>
+  <script src="geo.js?v=14"></script>
+  <script src="game.js?v=14"></script>
 </body>
 </html>
