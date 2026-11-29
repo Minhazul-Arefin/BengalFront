@@ -49,7 +49,7 @@ const UNITS = {
   missile: {branch: 'missile', name: 'Missile', cost: 120, time: 8, desc: 'One-shot: turns enemy villages in a wide area neutral and kills 60+ troops'},
   launcher: {branch: 'missile', name: 'Anti-missile', cost: 160, time: 14, desc: 'Each launcher has a 25% chance to shoot down an enemy missile (max 75%)'},
 };
-const QUEUE_MAX = 5;
+const QUEUE_MAX = 50;  // units waiting per branch (army, navy, air, missiles)
 // Unit icons: game-icons.net (CC BY 3.0) by Skoll, Lorc, Delapouite and Cathelineau.
 const GI = {
 "infantry": "M256 74.246c-87.892 0-159.154 61.235-159.154 136.786 0 33.817 88.216 54.075 171.766 54.075 75.156 0 146.49-16.393 146.49-54.075.05-70.7-71.208-136.786-159.1-136.786zm172.12 107.03a124.91 124.91 0 0 1 3.657 29.703c0 17.66-9.82 41.857-56.59 56.984-27.346 8.84-65.194 13.715-106.565 13.715-44.06 0-88.442-5.467-121.782-15.005-18.7-5.34-33.6-11.843-44.383-19.333-10.14-7.044-22.224-19.075-22.224-36.363a135.414 135.414 0 0 1 3.263-29.59C50.74 195.395 31 213.275 31 232.797c0 44.216 100.776 80.07 225 80.07 124.226 0 225-35.812 225-80.07 0-19.605-19.894-37.59-52.88-51.52zM118.613 313.46c20.176 64.746 73.618 111.165 136.213 111.165 62.336 0 115.675-46.066 136.006-110.46a416.83 416.83 0 0 1-19.096 4.384c-20.145 52.662-64.963 89.42-116.91 89.42-52.133 0-97.1-37.016-117.11-90.002a413.867 413.867 0 0 1-19.103-4.508z",
@@ -3229,7 +3229,7 @@ function updateForces() {
     const head = q[0], u = UNITS[head.key];
     $('queue').innerHTML = `<div class="q-row"><span>${L('Training', 'প্রশিক্ষণ:')} <b>${u.name}</b></span><span>${L(head.left + ' ticks', head.left + ' টিক')}</span></div>
       <div class="q-bar"><i style="width:${(1 - head.left / (head.total || u.time)) * 100}%"></i></div>
-      ${q.length > 1 ? `<div class="q-next">${L('Next:', 'পরবর্তী:')} ${q.slice(1).map(x => UNITS[x.key].name).join(', ')}</div>` : ''}`;
+      ${q.length > 1 ? `<div class="q-next">${L('Next:', 'পরবর্তী:')} ${Object.entries(q.slice(1).reduce((m, x) => (m[x.key] = (m[x.key] || 0) + 1, m), {})).map(([k, n]) => UNITS[k].name + ' ×' + N(n)).join(', ')} <small>(${N(q.length)}/${N(QUEUE_MAX)})</small></div>` : ''}`;
   }
   const parts = [];
   if (mil.units.tank) parts.push(L(`−${Math.round(tankDiscount() * 100)}% land cost`, `স্থল খরচ −${Math.round(tankDiscount() * 100)}%`));
