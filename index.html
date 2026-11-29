@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
   <header class="masthead">
@@ -163,18 +163,37 @@
             <span id="attacklabel">Attack</span><small id="attackinfo">Select land next to you</small><kbd>C</kbd>
           </button>
           <button id="landing" class="navy">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v15M8 7h8M5 13a7 7 0 0 0 14 0M3 13h4M17 13h4" /></svg>
+            <svg class="gi" viewBox="0 0 512 512" aria-hidden="true"><path d="M157.936 170.44c34.704 30.84 60.676 41.057 64.574 66.86-44.922-28.557-74.454-35.404-120.55-24.94 34.698 15.008 61.532 39.41 61.128 67.585C122.04 252.54 81.49 244.095 33.49 259.37c47.32 15.773 60.156 31.302 45.78 65.935l19.033 7.142-3.033 8.084c38.96-3.31 88.642-9.652 139.994-17.178L200.8 277.4 190 263h84.492l71.46 42.875c2.615-.438 5.27-.877 7.86-1.314-64.466-85.384-102.083-116.213-195.876-134.12zM226 281l33.918 45.223 66.492-11.082L269.508 281H226zm243.992 21.143c-45.566 8.635-116.498 21.22-190.61 32.75-69.577 10.823-139.832 20.412-191.093 24.244l-8.9 23.722L116.815 439H352c26 0 61.605-29.436 88.896-64.525 13.646-17.545 25.395-36.16 33.604-52.096l.234-.468c-77.016 62.68-213.816 84.28-355.404 84.28v-18c144.212 0 281.44-25.07 350.662-86.05zM18 306.088v41.48a79.124 79.124 0 0 1 3.49-6.144c7.413-11.725 18.567-21.03 33.217-23.717-13.384-4.862-25.65-8.858-36.707-11.62zm38.297 29.822c-8.354 2-14.408 6.934-19.592 15.133-5.605 8.866-9.643 21.322-12.275 35.016-4.567 23.75-5.04 49.47-5.996 68.94h8.09l23.85-46.05 24.753-65.973-18.83-7.067zM71.6 403.623l-4.748 12.654L55.084 439h40.1L71.6 403.623zM45.762 457l-8.287 16H18v21h476v-37H45.762z"/></svg>
             <span data-bn="নৌ-অবতরণ">Naval landing</span><small id="landinfo">Needs a gunboat</small><kbd>L</kbd>
           </button>
           <button id="airstrike" class="air">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.5 7L21 13v2l-7.5-2-.8 5 2.8 2v1.5L12 20l-3.5 1.5V20l2.8-2-.8-5L3 15v-2l7.5-4z" /></svg>
+            <svg class="gi" viewBox="0 0 512 512" aria-hidden="true"><path d="M256 32L20 400l60 64 52.1-75.9L176 432l50.5-50.5L256 448l29.5-66.5L336 432l43.9-43.9L432 464l60-64L256 32zm-9 47v78l-39-13 39-65zm18 0l39 65-39 13V79z"/></svg>
             <span data-bn="বিমান হামলা">Airstrike</span><small id="airinfo">Needs a bomber</small><kbd>A</kbd>
           </button>
           <button id="missile" class="missile wide">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 3 4 7 4 11l-4 4-4-4c0-4 1-8 4-11zM8 13l-3 3v3l3-2M16 13l3 3v3l-3-2M12 17v5" /></svg>
+            <svg class="gi" viewBox="0 0 512 512" aria-hidden="true"><path d="M18.78 25.97c2.6 25.278 9.316 48.72 19.532 69.75l-21.218-6.564L73.53 146.72l-.843-1.782c16.737 17.29 36.797 31.38 59.438 41.593-13.546-18.845-21.597-41.677-22.03-69.28 27.78.35 50.396 8.56 69.25 22.063-.627-1.4-1.284-2.776-1.94-4.157l.72.625-34.438-86.655-2.53 33.844c-30.974-31.598-73.044-52.084-122.376-57zm236.814 31.593L217.22 160.875c-30.663 7.52-54.566 32.236-60.907 63.344l-.188-.22-106.563 39.563 74.313 74.312 93-8.03.375-.033 23.03-2.468-77.31-94.938 13.28-13.28 89.406 109.75 10.875 13.374-17.124 1.844-28.22 3.03c14.52 17.126 30.304 33.143 47.22 47.907 7.62-56.784 52.175-102.042 108.625-110.717-14.72-16.738-30.68-32.346-47.75-46.688l-2.78 26.125-1.844 17.125L321.28 270l-107.874-88.03 13.25-13.25 93.094 75.905 2.22-20.844 7.905-91.936-74.28-74.28zM401.53 301.625c-8.783.408-17.306 1.827-25.436 4.156l13.875 16.908c7.51-2.534 15.37-4.323 23.467-5.282-3.863-5.344-7.814-10.62-11.906-15.78zm-43.78 11.25c-7.323 3.61-14.204 7.994-20.5 13.063l15.75 17.28c5.92-4.876 12.318-9.16 19.125-12.812l-14.375-17.53zm68 22.438c-7.92.117-15.616 1.157-22.97 3.03l14.5 17.688c6.108-1.82 12.447-3.043 18.97-3.686-3.387-5.76-6.865-11.445-10.5-17.03zm-102.03 3.53c-6.713 7.584-12.4 16.116-16.845 25.344l17.313 14.125c4.28-7.958 9.44-15.37 15.375-22.093l-15.844-17.376zm60.467 6.282c-6.67 3.247-12.908 7.267-18.625 11.875l16.282 17.875c5.34-4.382 11.15-8.233 17.312-11.47l-14.97-18.28zm-32 24.938c-5.204 6.153-9.673 12.96-13.25 20.28l17.97 14.688c3.305-6.06 7.202-11.76 11.624-17l-16.342-17.967zm94.094.218v.22c-45.915 0-82.96 36.985-83.06 82.875 39.248 20.8 81.966 35.93 127.06 44.313-8.284-45.328-23.3-88.145-44-127.407zM299.94 382.626c-2.38 8.6-3.743 17.625-3.97 26.938 4.937 3.885 9.96 7.664 15.063 11.343.93-8.58 2.75-16.88 5.44-24.812l-16.533-13.47zm32.156 26.25c-2 7.785-3.073 15.96-3.094 24.375 5.28 3.43 10.632 6.727 16.063 9.938.72-6.992 2.156-13.776 4.218-20.282l-17.186-14.03z"/></svg>
             <span data-bn="ক্ষেপণাস্ত্র হামলা">Missile strike</span><small id="missileinfo">Train a missile</small><kbd>R</kbd>
           </button>
         </div>
+        <details class="howstrike" data-bn="<summary>নৌ-অবতরণ, বিমান হামলা ও ক্ষেপণাস্ত্র কীভাবে কাজ করে?</summary>
+          <ol>
+            <li><b>ঘাঁটি গড়ুন</b> পুরো দখল করা কোনো উপজেলায়: <b>নৌঘাঁটি</b> (নদী বা উপকূল), <b>বিমানঘাঁটি</b> বা <b>ক্ষেপণাস্ত্র ঘাঁটি</b>।</li>
+            <li><b>ইউনিট তৈরি করুন</b> বাহিনী ট্যাবে: <b>গানবোট</b>, <b>বোমারু বিমান</b> বা <b>ক্ষেপণাস্ত্র</b>।</li>
+            <li><b>বোতাম চাপুন</b> (বা <kbd>L</kbd> / <kbd>A</kbd> / <kbd>R</kbd>), তারপর মানচিত্রে <b>লক্ষ্যে ক্লিক করুন</b>। বৃত্তটি আঘাতের এলাকা দেখায়; Esc চাপলে বাতিল।</li>
+          </ol>
+          <p><b>নৌ-অবতরণ:</b> আপনার নয় এমন যেকোনো নদী বা উপকূলের গ্রামে সৈন্য নামে, সীমান্ত থেকে দূরে হলেও, এবং ভেতরে এগোয়।</p>
+          <p><b>বিমান হামলা:</b> বৃত্তের ভেতরের প্রতিপক্ষ গ্রামগুলো সৈন্য হারায় এবং ৩ দিন অর্ধেক খরচে দখল করা যায়। সঙ্গে সঙ্গে আক্রমণ করুন।</p>
+          <p><b>ক্ষেপণাস্ত্র:</b> বৃত্তের ভেতরের সব প্রতিপক্ষ গ্রাম নিরপেক্ষ হয় এবং সেখানে তাদের স্থাপনা ধ্বংস হয়। ক্ষেপণাস্ত্র-প্রতিরোধী বা প্রতিরক্ষা এটি ভূপাতিত করতে পারে।</p>">
+          <summary>How do naval landings, airstrikes and missiles work?</summary>
+          <ol>
+            <li><b>Build the base</b> in an upazila you fully hold: a <b>Naval base</b> (river or coast), an <b>Air base</b>, or a <b>Missile base</b>.</li>
+            <li><b>Train the unit</b> in the Forces tab: a <b>Gunboat</b>, a <b>Bomber</b>, or a <b>Missile</b>.</li>
+            <li><b>Press the button</b> (or <kbd>L</kbd> / <kbd>A</kbd> / <kbd>R</kbd>), then <b>click the target</b> on the map. A circle shows the area hit; Esc cancels.</li>
+          </ol>
+          <p><b>Naval landing:</b> your troops land on any river or coast village that isn't yours, even far from your border, and push inland.</p>
+          <p><b>Airstrike:</b> rival villages in the circle lose troops and cost half to capture for 3 days. Attack right after.</p>
+          <p><b>Missile:</b> every rival village in the circle turns neutral and their buildings there are destroyed. Anti-missiles or a Defense may shoot it down.</p>
+        </details>
         <div class="dcard" id="dcard" hidden>
           <div class="dc-head"><b id="dname">District</b><span id="dshare"></span></div>
           <div class="dmeter"><i id="dbar"></i></div>
@@ -219,11 +238,11 @@
       <section class="panel feed" data-tab="log">
         <div class="section-title"><h2 data-bn="যুদ্ধের খবর">War dispatches</h2><span id="logcount"></span></div>
         <ol id="log"></ol>
-        <footer data-bn="সীমানা: geoBoundaries (CC BY 4.0)। নদী: © OpenStreetMap contributors (ODbL)। গ্রামগুলো খেলার জন্য তৈরি।">Borders: geoBoundaries (CC BY 4.0). Rivers: © OpenStreetMap contributors (ODbL). Village plots are generated for gameplay.</footer>
+        <footer data-bn="সীমানা: geoBoundaries (CC BY 4.0)। নদী: © OpenStreetMap contributors (ODbL)। ইউনিট আইকন: game-icons.net (CC BY 3.0)। গ্রামগুলো খেলার জন্য তৈরি।">Borders: geoBoundaries (CC BY 4.0). Rivers: © OpenStreetMap contributors (ODbL). Unit icons: game-icons.net (CC BY 3.0). Village plots are generated for gameplay.</footer>
       </section>
     </aside>
   </main>
-  <script src="geo.js?v=16"></script>
-  <script src="game.js?v=16"></script>
+  <script src="geo.js?v=18"></script>
+  <script src="game.js?v=18"></script>
 </body>
 </html>

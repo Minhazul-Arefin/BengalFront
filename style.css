@@ -517,3 +517,19 @@ html[lang="bn"] body { line-height: 1.55; }
 .w-foot button { min-height: 32px; padding: 4px 12px; }
 .wmark { font-style: normal; margin-left: 3px; }
 .forcesline .ally { margin-left: auto; color: var(--gold); font-weight: 700; }
+
+/* game-icons.net unit icons (filled shapes, not strokes) */
+.unit svg.gi { fill: var(--accent); stroke: none; padding: 5px; }
+.actions.grid svg.gi { fill: currentColor; stroke: none; width: 22px; height: 22px; }
+.gi.mini { width: 13px; height: 13px; fill: currentColor; vertical-align: -2px; margin-right: 2px; }
+
+/* Aim mode and the strikes explainer */
+canvas.aiming { cursor: crosshair; }
+.actions.grid button.armed { outline: 2px solid var(--gold); outline-offset: 1px; animation: armed 1s ease-in-out infinite; }
+@keyframes armed { 50% { box-shadow: 0 0 0 4px rgba(246, 201, 92, .25); } }
+@media (prefers-reduced-motion: reduce) { .actions.grid button.armed { animation: none; } }
+.howstrike { margin: 10px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; color: var(--muted); }
+.howstrike summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.howstrike ol { margin: 8px 0 6px 18px; padding: 0; }
+.howstrike li, .howstrike p { margin: 4px 0; line-height: 1.45; }
+.howstrike b { color: #e6f3ec; }

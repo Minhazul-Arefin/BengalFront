@@ -33,31 +33,35 @@ const ownRGB = colors.map(c => [shadeRGB(c, 0), shadeRGB(c, -.1), shadeRGB(c, .0
 const frontRGB = colors.map((c, i) => i ? shadeRGB(c, .55) : [225, 255, 242]);
 
 const DIFFS = {
-  easy:   {label: 'Easy',   cd: [7, 6], ratio: .35, cityP: .03, fortP: 0,   boost: .85, start: 220, milP: .05, actP: .02, pboost: 1.25, grace: 15, gang: 2},
+  easy:   {label: 'Easy',   cd: [10, 8], ratio: .22, cityP: .03, fortP: 0,  boost: .6,  start: 320, milP: .03, actP: .01, pboost: 1.4,  grace: 40, gang: 1, aiStart: 120, cheap: .8, hitP: .35},
   normal: {label: 'Normal', cd: [4, 5], ratio: .45, cityP: .06, fortP: .04, boost: 1,   start: 180, milP: .15, actP: .06, pboost: 1.1, grace: 10, gang: 2},
   hard:   {label: 'Hard',   cd: [2, 4], ratio: .55, cityP: .1,  fortP: .1,  boost: 1.2, start: 160, milP: .3,  actP: .12, pboost: 1,   grace: 5,  gang: 6},
 };
 
 const BRANCHES = [['army', 'Army'], ['navy', 'Navy'], ['air', 'Air'], ['missile', 'Missiles']];
 const UNITS = {
-  infantry: {branch: 'army', name: 'Infantry', cost: 30, time: 4, desc: '+40 troops, plus 1 per 5 villages you hold',
-    icon: '<circle cx="12" cy="6.5" r="3"/><path d="M6 21v-4.5a6 6 0 0 1 12 0V21M9 13l3 3 3-3"/>'},
-  tank: {branch: 'army', name: 'Tank', cost: 110, time: 12, desc: 'Land attacks cost 8% less each (max 40%)',
-    icon: '<rect x="3" y="13" width="18" height="5" rx="2.5"/><path d="M6 13v-3h9l2 3M11 10V8h3M14 9h7"/>'},
-  gunboat: {branch: 'navy', name: 'Gunboat', cost: 90, time: 10, desc: 'Unlocks naval landings on river & coastal villages; each cuts landing cost',
-    icon: '<path d="M3 15h18l-3 4H6zM8 15V10h6l2 5M11 10V6M11 7h5"/>'},
-  frigate: {branch: 'navy', name: 'Frigate', cost: 150, time: 16, desc: '+8 defense each on your river & coastal villages (max 5)',
-    icon: '<path d="M2 15h20l-4 5H6zM6 15l1-5h10l1 5M12 10V3M9 6h6"/>'},
-  fighter: {branch: 'air', name: 'Fighter', cost: 140, time: 14, desc: '12% chance each to halve an enemy attack on you (max 60%)',
-    icon: '<path d="M12 2l1.5 7L21 13v2l-7.5-2-.8 5 2.8 2v1.5L12 20l-3.5 1.5V20l2.8-2-.8-5L3 15v-2l7.5-4z"/>'},
-  bomber: {branch: 'air', name: 'Bomber', cost: 180, time: 20, desc: 'Unlocks airstrikes on enemy areas; each shortens the reload',
-    icon: '<path d="M2 11h20v2H2zM11 4h2v16h-2zM5 13l-2 4M19 13l2 4M8 20h8"/>'},
-  missile: {branch: 'missile', name: 'Missile', cost: 120, time: 8, desc: 'One-shot: turns enemy villages in a wide area neutral and kills 60+ troops',
-    icon: '<path d="M12 2c3 3 4 7 4 11l-4 4-4-4c0-4 1-8 4-11zM8 13l-3 3v3l3-2M16 13l3 3v3l-3-2M12 17v5"/>'},
-  launcher: {branch: 'missile', name: 'Anti-missile', cost: 160, time: 14, desc: 'Each launcher has a 25% chance to shoot down an enemy missile (max 75%)',
-    icon: '<path d="M3 20h18M6 20v-4h12v4M9 16l6-11M14 4l3 2M17 9h3M16 12l3 1"/>'},
+  infantry: {branch: 'army', name: 'Infantry', cost: 30, time: 4, desc: '+40 troops, plus 1 per 5 villages you hold'},
+  tank: {branch: 'army', name: 'Tank', cost: 110, time: 12, desc: 'Land attacks cost 8% less each (max 40%)'},
+  gunboat: {branch: 'navy', name: 'Gunboat', cost: 90, time: 10, desc: 'Unlocks naval landings on river & coastal villages; each cuts landing cost'},
+  frigate: {branch: 'navy', name: 'Frigate', cost: 150, time: 16, desc: '+8 defense each on your river & coastal villages (max 5)'},
+  fighter: {branch: 'air', name: 'Fighter', cost: 140, time: 14, desc: '12% chance each to halve an enemy attack on you (max 60%)'},
+  bomber: {branch: 'air', name: 'Bomber', cost: 180, time: 20, desc: 'Unlocks airstrikes on enemy areas; each shortens the reload'},
+  missile: {branch: 'missile', name: 'Missile', cost: 120, time: 8, desc: 'One-shot: turns enemy villages in a wide area neutral and kills 60+ troops'},
+  launcher: {branch: 'missile', name: 'Anti-missile', cost: 160, time: 14, desc: 'Each launcher has a 25% chance to shoot down an enemy missile (max 75%)'},
 };
 const QUEUE_MAX = 5;
+// Unit icons: game-icons.net (CC BY 3.0) by Skoll, Lorc, Delapouite and Cathelineau.
+const GI = {
+"infantry": "M256 74.246c-87.892 0-159.154 61.235-159.154 136.786 0 33.817 88.216 54.075 171.766 54.075 75.156 0 146.49-16.393 146.49-54.075.05-70.7-71.208-136.786-159.1-136.786zm172.12 107.03a124.91 124.91 0 0 1 3.657 29.703c0 17.66-9.82 41.857-56.59 56.984-27.346 8.84-65.194 13.715-106.565 13.715-44.06 0-88.442-5.467-121.782-15.005-18.7-5.34-33.6-11.843-44.383-19.333-10.14-7.044-22.224-19.075-22.224-36.363a135.414 135.414 0 0 1 3.263-29.59C50.74 195.395 31 213.275 31 232.797c0 44.216 100.776 80.07 225 80.07 124.226 0 225-35.812 225-80.07 0-19.605-19.894-37.59-52.88-51.52zM118.613 313.46c20.176 64.746 73.618 111.165 136.213 111.165 62.336 0 115.675-46.066 136.006-110.46a416.83 416.83 0 0 1-19.096 4.384c-20.145 52.662-64.963 89.42-116.91 89.42-52.133 0-97.1-37.016-117.11-90.002a413.867 413.867 0 0 1-19.103-4.508z",
+"tank": "M213.3 91.24l-67.2 24.26v65.7l67.2-24.2zm250.4 8.7L279.4 154.8h-1.3c0 1 0 3.3 1.2 6.3 1.2 3.4 3.5 7.1 6 9.5 2.1 2.1 3.9 2.8 5.2 3.1L470.7 120zm-232 16.86v53l-48.2 17.4-11.4 24.7h178.3l-8.1-33.8-49.6 14.7h-1.4c-7.9 0-14.5-3.9-19.3-8.6-4.8-4.7-8.4-10.5-10.6-16.6-2.3-6-3.5-12.4-1.3-19.1 1.9-6.2 8.6-11.6 15.9-12.5l52.4-15.6-1-3.6zm-136.33 114l-10.71 38h92.64l-5.4 57.1h168l-5.3-57.1h83.8l-10.6-38zm-46.56 56.9l-25.83 76.2H149.3l7.1-76.2zm306.69 0l7.1 76.2H489l-26-76.2zm-184.3 57.1l3 38.1h162.3l2.9-38.1zM61 382.8l10.79 38h86.31l-3-38zm294.6 0l-2.9 38h86.2l10.7-38z",
+"gunboat": "M157.936 170.44c34.704 30.84 60.676 41.057 64.574 66.86-44.922-28.557-74.454-35.404-120.55-24.94 34.698 15.008 61.532 39.41 61.128 67.585C122.04 252.54 81.49 244.095 33.49 259.37c47.32 15.773 60.156 31.302 45.78 65.935l19.033 7.142-3.033 8.084c38.96-3.31 88.642-9.652 139.994-17.178L200.8 277.4 190 263h84.492l71.46 42.875c2.615-.438 5.27-.877 7.86-1.314-64.466-85.384-102.083-116.213-195.876-134.12zM226 281l33.918 45.223 66.492-11.082L269.508 281H226zm243.992 21.143c-45.566 8.635-116.498 21.22-190.61 32.75-69.577 10.823-139.832 20.412-191.093 24.244l-8.9 23.722L116.815 439H352c26 0 61.605-29.436 88.896-64.525 13.646-17.545 25.395-36.16 33.604-52.096l.234-.468c-77.016 62.68-213.816 84.28-355.404 84.28v-18c144.212 0 281.44-25.07 350.662-86.05zM18 306.088v41.48a79.124 79.124 0 0 1 3.49-6.144c7.413-11.725 18.567-21.03 33.217-23.717-13.384-4.862-25.65-8.858-36.707-11.62zm38.297 29.822c-8.354 2-14.408 6.934-19.592 15.133-5.605 8.866-9.643 21.322-12.275 35.016-4.567 23.75-5.04 49.47-5.996 68.94h8.09l23.85-46.05 24.753-65.973-18.83-7.067zM71.6 403.623l-4.748 12.654L55.084 439h40.1L71.6 403.623zM45.762 457l-8.287 16H18v21h476v-37H45.762z",
+"frigate": "M247 32v23h-23v18h23v22h-39v18h39v22h-46.027l-2.54 10.154-18.408-9.205-8.05 16.102 21.988 10.994-10.578 42.312-25.592 13.96 23.691 110.564c-49.074 3.341-98.15 8.946-145.6 16.453l2.813 17.777a1639.075 1639.075 0 0 1 121.096-14.529l-.078.31c112.547 28.156 190.551 43.088 306.816-8.958l-7.355-16.43a485.085 485.085 0 0 1-26.844 11.092c-32.405-4.352-66.372-7.09-101.246-8.381l23.121-107.899-25.592-13.959-10.578-42.312 21.988-10.994-8.05-16.102-18.409 9.205L311.027 135H265v-22h39V95h-39V73h23V55h-23V32h-18zm-31.973 121h81.946l10.16 40.639L256 165.748l-51.133 27.89L215.027 153zM256 186.252v140.346c-5.41.103-10.833.238-16.262.402h-40.46l-21.071-98.316L256 186.252zM224 208a16 16 0 0 0-16 16 16 16 0 0 0 16 16 16 16 0 0 0 16-16 16 16 0 0 0-16-16zm68.17 0a16 16 0 0 1 16 16 16 16 0 0 1-16 16 16 16 0 0 1-16-16 16 16 0 0 1 16-16zm-50.92 137h82.404c22.502.709 44.618 2.01 66.149 3.96-58.924 14.561-109.381 9.793-169.532-3.194A1523.33 1523.33 0 0 1 241.25 345zm-132.865 29.363c-7.943-.023-15.667.234-23.084.842l1.469 17.941c54.39-4.455 133.014 12.49 189.199 17.202 55.64 4.665 109.966-1.684 168.654-13.512l-3.557-17.645c-57.8 11.65-110.279 17.692-163.591 13.221-47.153-3.954-113.49-17.885-169.09-18.049zm20.22 35.285c-12.198-.079-25.387.615-38.517 1.873-26.26 2.518-51.6 7.157-67.865 14.26l7.203 16.496c12.302-5.372 37.244-10.427 62.38-12.838 25.138-2.41 51.157-2.311 65.846.625 32.956 6.589 91.409 16.938 138.62 15.444l-.569-17.99c-44.053 1.394-102.073-8.619-134.523-15.106-9.17-1.833-20.376-2.684-32.575-2.764z",
+"fighter": "M461.5 31.85c-5 1.2-10.4 3.4-16.4 6.4-12 6-26.7 15.3-42.1 26.1-26.7 18.7-55.5 41.75-75 59.95l39.8 19.9 19.9 39.8c18.2-19.5 41.2-48.3 59.9-75 10.8-15.35 20.1-30.05 26.2-42.15 3-6 5.2-11.3 6.3-16.3 1.2-5 1.9-10.9-2.9-15.7-4.8-4.56-10-4.25-15.7-3zm-14.8 33.4c4.9 4.71 5.6 12.1 3.8 18.7-1.8 6.6-6.1 13.3-12.9 20.15l-42.2 42.2-29.6-29.7L408 74.45c6.8-6.8 13.5-11.06 20.1-12.9 6.1-1.71 14.3-.44 18.6 3.7zM183.2 109.5l-21.3 21.2 45.6 5v-26.2zm129.9 25.2l-43.5 21.8-153 200.1 13.7 13.8 97.5-97.5 11.3 11.3c-32.5 32.5-65 65.1-97.5 97.6l13.8 13.6 200.1-153 21.8-43.5-21.4-42.8zm-256.59.4l7.4 22.2 120.99 83.5 64.5-84.3zm38.1 62.8l-13.1 13.2 24.39 24.3 17.6-17.5zm260.89 64.7l-84.3 64.5 83.5 121 22.2 7.3zm-190.9 4.8l-110.99 9.1-22.6 22.6 82.39 35.4zm212.1 41.2l4.6 41.5 17.1-17.2v-24.3zm-132.1 38.8l-67 51.2 35.3 82.4 22.6-22.6zm-138.7 21.2l-13.09 13.1 37.49 37.4 13.1-13zm188.2 19.9l-17.5 17.6 24.3 24.3 13.2-13.1z",
+"bomber": "M256 32L20 400l60 64 52.1-75.9L176 432l50.5-50.5L256 448l29.5-66.5L336 432l43.9-43.9L432 464l60-64L256 32zm-9 47v78l-39-13 39-65zm18 0l39 65-39 13V79z",
+"missile": "M18.78 25.97c2.6 25.278 9.316 48.72 19.532 69.75l-21.218-6.564L73.53 146.72l-.843-1.782c16.737 17.29 36.797 31.38 59.438 41.593-13.546-18.845-21.597-41.677-22.03-69.28 27.78.35 50.396 8.56 69.25 22.063-.627-1.4-1.284-2.776-1.94-4.157l.72.625-34.438-86.655-2.53 33.844c-30.974-31.598-73.044-52.084-122.376-57zm236.814 31.593L217.22 160.875c-30.663 7.52-54.566 32.236-60.907 63.344l-.188-.22-106.563 39.563 74.313 74.312 93-8.03.375-.033 23.03-2.468-77.31-94.938 13.28-13.28 89.406 109.75 10.875 13.374-17.124 1.844-28.22 3.03c14.52 17.126 30.304 33.143 47.22 47.907 7.62-56.784 52.175-102.042 108.625-110.717-14.72-16.738-30.68-32.346-47.75-46.688l-2.78 26.125-1.844 17.125L321.28 270l-107.874-88.03 13.25-13.25 93.094 75.905 2.22-20.844 7.905-91.936-74.28-74.28zM401.53 301.625c-8.783.408-17.306 1.827-25.436 4.156l13.875 16.908c7.51-2.534 15.37-4.323 23.467-5.282-3.863-5.344-7.814-10.62-11.906-15.78zm-43.78 11.25c-7.323 3.61-14.204 7.994-20.5 13.063l15.75 17.28c5.92-4.876 12.318-9.16 19.125-12.812l-14.375-17.53zm68 22.438c-7.92.117-15.616 1.157-22.97 3.03l14.5 17.688c6.108-1.82 12.447-3.043 18.97-3.686-3.387-5.76-6.865-11.445-10.5-17.03zm-102.03 3.53c-6.713 7.584-12.4 16.116-16.845 25.344l17.313 14.125c4.28-7.958 9.44-15.37 15.375-22.093l-15.844-17.376zm60.467 6.282c-6.67 3.247-12.908 7.267-18.625 11.875l16.282 17.875c5.34-4.382 11.15-8.233 17.312-11.47l-14.97-18.28zm-32 24.938c-5.204 6.153-9.673 12.96-13.25 20.28l17.97 14.688c3.305-6.06 7.202-11.76 11.624-17l-16.342-17.967zm94.094.218v.22c-45.915 0-82.96 36.985-83.06 82.875 39.248 20.8 81.966 35.93 127.06 44.313-8.284-45.328-23.3-88.145-44-127.407zM299.94 382.626c-2.38 8.6-3.743 17.625-3.97 26.938 4.937 3.885 9.96 7.664 15.063 11.343.93-8.58 2.75-16.88 5.44-24.812l-16.533-13.47zm32.156 26.25c-2 7.785-3.073 15.96-3.094 24.375 5.28 3.43 10.632 6.727 16.063 9.938.72-6.992 2.156-13.776 4.218-20.282l-17.186-14.03z",
+"launcher": "M490.74 21.411c-8.947.782-20.72 3.22-33.566 7.781-16.386 5.82-34.345 14.758-50.969 25.893l26.783 36.525c15.712-12.52 29.853-26.925 40.428-40.757 8.265-10.811 14.055-21.243 17.324-29.442zm-99.265 44.026L57.609 310.24l8.28 11.291 83.062-60.906 10.643 14.516-83.063 60.906 8.28 11.29 333.865-244.806zm-18.252 92.746L203.164 282.876l13.924 7.15L375.855 173.61zm-48.602 75.316l-35.775 26.234c3.899 3.046 8.821 4.856 14.213 4.856 12.809 0 23-10.191 23-23 0-2.855-.51-5.579-1.438-8.09zm-255.267 7.527L21.26 260.67l25.705 35.057 65.54-48.057zm226.705 40.948v30.615h14v-30.615a40.734 40.734 0 0 1-7 .615c-2.386 0-4.723-.219-7-.615zm-135.065 31.822l-65.54 48.058 25.706 35.06 33.194-39.964zm-117.9 7.09l-11.291 8.279 27.2 37.096 11.29-8.28zm236.965 9.703v78h46v-78zm-18 54.336l-61.426 71.664h23.709l37.717-44.004zm82 0v27.66l37.716 44.004h23.71zm-192 89.664v16h94v-16zm208 0v16h94v-16z"
+};
+const giSvg = (k, cls = 'gi') => `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true"><path d="${GI[k]}"/></svg>`;
 
 // District buildings: only buildable once you hold every village in the district.
 const BUILDINGS = {
@@ -832,7 +836,7 @@ function reset() {
   for (const v of villages) { v.owner = -1; v.shaken = 0; }
   difficulty = DIFFS[store.diff] ? store.diff : 'normal';
   const d = DIFFS[difficulty];
-  factions = names.map((_, i) => ({troops: i ? 180 : d.start, gold: 100, cooldown: 0, units: {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}, navalCd: 0, airCd: 0}));
+  factions = names.map((_, i) => ({troops: i ? d.aiStart || 180 : d.start, gold: 100, cooldown: 0, units: {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}, navalCd: 0, airCd: 0}));
   owned = names.map(() => 0);
   zbuild = zinfo.map(() => ({}));
   wonders = dinfo.map(() => 0);
@@ -847,6 +851,7 @@ function reset() {
   stats = {captured: 0, lost: 0, peak: 0, built: 0, forts: 0, repelled: 0, strikes: 0, landings: 0};
   mil = {units: Object.fromEntries(Object.keys(UNITS).map(k => [k, 0])), queue: Object.fromEntries(BRANCHES.map(([b]) => [b, []])), airCd: 0, navalCd: 0, missileCd: 0};
   conquerAll = canKeep = false;
+  if (typeof setAim === 'function') setAim(null);
   gameId++;
   boats = [];
   parts.length = 0;
@@ -1023,7 +1028,7 @@ function captureCost(v, attacker = 0, mode = 'land') {
     else if (v.owner > 0 && attacker !== v.owner && v.waterside) cost += Math.min(5, factions[v.owner].units?.frigate || 0) * 8;
   }
   if (v.shaken > ticks) cost = Math.ceil(cost / 2);
-  if (attacker === 0) cost = Math.ceil(cost * (mode === 'naval' ? landingMult() : 1 - tankDiscount()));
+  if (attacker === 0) cost = Math.ceil(cost * (mode === 'naval' ? landingMult() : 1 - tankDiscount()) * (DIFFS[difficulty].cheap || 1));
   else if (attacker > 0) cost = Math.ceil(cost * (mode === 'naval' ? 1.3 : 1 - Math.min(.4, (factions[attacker].units?.tank || 0) * .08)));
   return cost;
 }
@@ -1190,7 +1195,8 @@ function aiTurn(o, d) {
   let target = null;
   const onPlayer = attacks.filter(a => a.target === 0 && a.attacker !== o).length;
   const sparePlayer = ticks < d.grace * TICKS_PER_DAY || onPlayer >= d.gang;
-  const enemies = [...border.keys()].filter(k => k >= 0 && !atPeace(o, k) && !(k === 0 && sparePlayer));
+  // On Easy, rivals often leave you alone even when they could attack (hitP).
+  const enemies = [...border.keys()].filter(k => k >= 0 && !atPeace(o, k) && !(k === 0 && (sparePlayer || Math.random() > (d.hitP ?? 1))));
   // Allies join your wars first: hit a rival you're fighting (or one attacking you), if they border it.
   let shared = [];
   if (f.ally) {
@@ -1282,10 +1288,16 @@ function doConquer(id = selDistrict, kind = 'd') {
     return;
   }
   const need = areaEstimate(kind, id);
-  const troops = Math.min(Math.floor(factions[0].troops * ratio()), Math.ceil(need * 1.1));
+  // Send what it takes (at least a small squad), capped by your committed share.
+  const troops = Math.min(Math.floor(factions[0].troops * ratio()), Math.max(25, Math.ceil(need * 1.1)));
   if (troops < 20) { $('status').textContent = L('Not enough troops — raise the slider or wait.', 'যথেষ্ট সৈন্য নেই — স্লাইডার বাড়ান বা অপেক্ষা করুন।'); sound('deny'); return; }
   const c = info.center;
-  launchAttack(0, null, troops, null, false, c ? {x: c.x, y: c.y} : null, kind === 'd' ? id : null, kind === 'z' ? id : null);
+  if (!launchAttack(0, null, troops, null, false, c ? {x: c.x, y: c.y} : null, kind === 'd' ? id : null, kind === 'z' ? id : null)) {
+    $('status').textContent = L(`Nothing in ${areaName(kind, id)} touches your land right now.`, `${areaName(kind, id)}-এর কোনো অংশ এখন আপনার এলাকার পাশে নেই।`);
+    sound('deny');
+    dirty = true;
+    return;
+  }
   if (c) { march(0, c); ring(c, colors[0], 800); floatText(c, '⚔ ' + fmt(troops), '#ffffff'); }
   $('status').textContent = troops >= need
     ? L(`Sent ${fmt(troops)} troops to take all of ${areaName(kind, id)}.`, `পুরো ${areaName(kind, id)} দখলে ${fmt(troops)} সৈন্য পাঠানো হলো।`)
@@ -1421,6 +1433,43 @@ function nearestPort(v) {
     if (d < bd) { bd = d; best = p; }
   }
   return best;
+}
+
+// ---------- Aim mode: press a strike button, then click the target on the map ----------
+let aim = null;  // 'landing' | 'air' | 'missile'
+const landingReady = () => active() && mil.units.gunboat > 0 && mil.navalCd <= 0 && playerHasPort;
+const airReady = () => active() && mil.units.bomber > 0 && mil.airCd <= 0;
+const missileReady = () => active() && mil.units.missile > 0 && mil.missileCd <= 0;
+const AIMS = {
+  landing: {ready: landingReady, can: v => canLanding(v), fire: v => doLanding(v), r: 0, color: '#9cc8ff',
+    why: () => !mil.units.gunboat ? L('Train a Gunboat first: build a Naval base in a river or coast upazila, then Forces → Navy.', 'আগে গানবোট তৈরি করুন: নদী বা উপকূলের উপজেলায় নৌঘাঁটি গড়ে বাহিনী → নৌ।')
+      : mil.navalCd > 0 ? L('Your gunboats are still reloading.', 'গানবোট এখনো প্রস্তুত হচ্ছে।') : L('You need at least one village on a river or the coast.', 'আপনার অন্তত একটি নদী বা উপকূলের গ্রাম দরকার।'),
+    prompt: () => L('Naval landing: click a river or coast village that isn’t yours — it can be far away. Esc cancels.', 'নৌ-অবতরণ: আপনার নয় এমন নদী বা উপকূলের যেকোনো গ্রামে ক্লিক করুন — দূরে হলেও চলবে। Esc চাপলে বাতিল।'),
+    bad: () => L('Pick a river or coast village that isn’t yours (and not an ally’s).', 'আপনার বা মিত্রের নয় এমন নদী বা উপকূলের গ্রাম বাছুন।')},
+  air: {ready: airReady, can: v => canAirstrike(v), fire: v => doAirstrike(v), r: STRIKE_RADIUS, color: '#ffb347',
+    why: () => !mil.units.bomber ? L('Train a Bomber first: build an Air base, then Forces → Air.', 'আগে বোমারু বিমান তৈরি করুন: বিমানঘাঁটি গড়ে বাহিনী → বিমান।') : L('Your bombers are still reloading.', 'বোমারু বিমান এখনো প্রস্তুত হচ্ছে।'),
+    prompt: () => L('Airstrike: click an enemy village. The circle shows the area hit. Esc cancels.', 'বিমান হামলা: শত্রুর একটি গ্রামে ক্লিক করুন। বৃত্তটি আঘাতের এলাকা দেখায়। Esc চাপলে বাতিল।'),
+    bad: () => L('Pick a village owned by a rival you’re at war with.', 'যুদ্ধরত প্রতিপক্ষের একটি গ্রাম বাছুন।')},
+  missile: {ready: missileReady, can: v => canMissile(v), fire: v => doMissile(v), r: MISSILE_RADIUS, color: '#ff5a4d',
+    why: () => !mil.units.missile ? L('Train a Missile first: build a Missile base, then Forces → Missiles.', 'আগে ক্ষেপণাস্ত্র তৈরি করুন: ক্ষেপণাস্ত্র ঘাঁটি গড়ে বাহিনী → ক্ষেপণাস্ত্র।') : L('Your launchers are still reloading.', 'লঞ্চার এখনো প্রস্তুত হচ্ছে।'),
+    prompt: () => L('Missile strike: click an enemy village. Every enemy village in the circle turns neutral. Esc cancels.', 'ক্ষেপণাস্ত্র হামলা: শত্রুর একটি গ্রামে ক্লিক করুন। বৃত্তের ভেতরের সব শত্রু গ্রাম নিরপেক্ষ হবে। Esc চাপলে বাতিল।'),
+    bad: () => L('Pick a village owned by a rival you’re at war with.', 'যুদ্ধরত প্রতিপক্ষের একটি গ্রাম বাছুন।')},
+};
+function setAim(kind) {
+  aim = kind;
+  canvas.classList.toggle('aiming', !!kind);
+  for (const [k, id] of [['landing', 'landing'], ['air', 'airstrike'], ['missile', 'missile']]) $(id).classList.toggle('armed', aim === k);
+}
+// Press a strike: fire at the selected village if it's a valid target, otherwise wait for a click on the map.
+function useStrike(kind) {
+  const A = AIMS[kind];
+  if (aim === kind) { setAim(null); $('status').textContent = ''; updatePanel(); return; }
+  if (!A.ready()) { $('status').textContent = A.why(); sound('deny'); return; }
+  if (selected && A.can(selected)) { setAim(null); A.fire(selected); return; }
+  setAim(kind);
+  $('status').textContent = A.prompt();
+  sound('click');
+  updatePanel();
 }
 
 function doLanding(v = selected) {
@@ -2552,9 +2601,12 @@ function refreshLists() {
   for (const v of villages) {
     if (v.owner !== 0) continue;
     if (v.waterside) playerHasPort = true;
-    if (!secured(v.district, 0)) borderDistricts.add(v.district);
-    if (!zsecured(v.zone, 0)) borderZones.add(v.zone);
-    for (const n of v.neighbors) if (n.owner !== 0) { playerBorders.add(n.owner); borderDistricts.add(n.district); borderZones.add(n.zone); }
+    // Only land you can actually reach counts: an enemy or neutral village touching yours.
+    for (const n of v.neighbors) {
+      if (n.owner === 0) continue;
+      playerBorders.add(n.owner);
+      if (!atPeace(0, n.owner)) { borderDistricts.add(n.district); borderZones.add(n.zone); }
+    }
   }
 }
 
@@ -2691,6 +2743,22 @@ function frame(now) {
         ctx.fill();
       }
     }
+  }
+
+  // Aim preview: the strike area under the cursor
+  if (aim && hovered) {
+    const A = AIMS[aim], ok = A.can(hovered);
+    const [hx, hy] = center(hovered);
+    ctx.beginPath();
+    ctx.arc(hx, hy, A.r ? A.r * cellSize : 10 * px, 0, Math.PI * 2);
+    ctx.fillStyle = ok ? 'rgba(255, 180, 80, .16)' : 'rgba(255, 90, 80, .1)';
+    ctx.fill();
+    ctx.setLineDash([5 * px, 4 * px]);
+    ctx.lineDashOffset = reduceMotion ? 0 : -now / 40 * px;
+    ctx.strokeStyle = ok ? A.color : 'rgba(255, 110, 100, .8)';
+    ctx.lineWidth = 2 * px;
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   // Hover and selection
@@ -3003,6 +3071,7 @@ function describe(v) {
     hint = L('Not on your border', 'আপনার সীমান্তে নয়');
     bad = true;
   }
+  if (aim) { const ok = AIMS[aim].can(v); hint = ok ? L('Click to strike here', 'এখানে হামলা করতে ক্লিক করুন') : AIMS[aim].bad(); bad = !ok; }
   if (canAirstrike(v)) hint += L(' · airstrike ready (A)', ' · বিমান হামলা প্রস্তুত (A)');
   if (canMissile(v)) hint += L(' · missile ready (R)', ' · ক্ষেপণাস্ত্র প্রস্তুত (R)');
   return {owner, color: v.owner < 0 ? '#aebf93' : colors[v.owner], tags, hint, bad};
@@ -3065,13 +3134,15 @@ function updatePanel() {
   $('attack').disabled = !canA;
   $('attacklabel').textContent = canA ? L('Attack ' + ownerName(selected.owner), 'আক্রমণ: ' + ownerName(selected.owner)) : L('Attack', 'আক্রমণ');
   $('attackinfo').textContent = canA ? L(`Send ${fmt(committed)} troops · ~${captureCost(selected)} per village`, `${fmt(committed)} সৈন্য যাবে · গ্রামপ্রতি ~${captureCost(selected)}`) : L('Select land next to you', 'পাশের এলাকা বেছে নিন');
-  $('landing').disabled = !canLanding(selected);
-  $('airstrike').disabled = !canAirstrike(selected);
+  if (aim && !AIMS[aim].ready()) setAim(null);
   const reload = n => L(`Reloading ${n}`, `প্রস্তুত হচ্ছে ${n}`);
-  $('landinfo').textContent = !mil.units.gunboat ? L('Needs a gunboat', 'গানবোট দরকার') : mil.navalCd > 0 ? reload(mil.navalCd) : !playerHasPort ? L('Needs a waterside village', 'নদী/উপকূলের গ্রাম দরকার') : L('River & coast targets', 'নদী ও উপকূলের লক্ষ্য');
-  $('missile').disabled = !canMissile(selected);
-  $('missileinfo').textContent = !mil.units.missile ? L('Train a missile', 'ক্ষেপণাস্ত্র তৈরি করুন') : mil.missileCd > 0 ? reload(mil.missileCd) : L(`${mil.units.missile} ready · enemy target`, `${mil.units.missile}টি প্রস্তুত · শত্রু লক্ষ্য`);
-  $('airinfo').textContent = !mil.units.bomber ? L('Needs a bomber', 'বোমারু বিমান দরকার') : mil.airCd > 0 ? reload(mil.airCd) : L('Enemy target', 'শত্রু লক্ষ্য');
+  const pickNow = L('Now click a target', 'এখন লক্ষ্যে ক্লিক করুন');
+  $('landing').disabled = !landingReady();
+  $('airstrike').disabled = !airReady();
+  $('missile').disabled = !missileReady();
+  $('landinfo').textContent = aim === 'landing' ? pickNow : !mil.units.gunboat ? L('Needs a gunboat', 'গানবোট দরকার') : mil.navalCd > 0 ? reload(mil.navalCd) : !playerHasPort ? L('Needs a waterside village', 'নদী/উপকূলের গ্রাম দরকার') : L(`Ready · ${mil.units.gunboat} gunboats`, `প্রস্তুত · ${mil.units.gunboat}টি গানবোট`);
+  $('missileinfo').textContent = aim === 'missile' ? pickNow : !mil.units.missile ? L('Train a missile', 'ক্ষেপণাস্ত্র তৈরি করুন') : mil.missileCd > 0 ? reload(mil.missileCd) : L(`Ready · ${mil.units.missile} missiles`, `প্রস্তুত · ${mil.units.missile}টি ক্ষেপণাস্ত্র`);
+  $('airinfo').textContent = aim === 'air' ? pickNow : !mil.units.bomber ? L('Needs a bomber', 'বোমারু বিমান দরকার') : mil.airCd > 0 ? reload(mil.airCd) : L(`Ready · ${mil.units.bomber} bombers`, `প্রস্তুত · ${mil.units.bomber}টি বোমারু`);
 
   $('commit').textContent = started ? L(`${fmt(committed)} of ${fmt(player.troops)} troops per attack`, `প্রতি আক্রমণে ${fmt(player.troops)}-এর মধ্যে ${fmt(committed)} সৈন্য`) : L('Commit a share of your army to each attack.', 'প্রতি আক্রমণে বাহিনীর একটি অংশ পাঠান।');
   const mineAtt = attacks.filter(a => a.attacker === 0);
@@ -3106,7 +3177,7 @@ function updatePanel() {
   if (hovered) showTip(hovered, tipPos.x, tipPos.y);
 }
 
-const FORCE_ICONS = {tank: '▣', gunboat: '⛴', frigate: '⚓', fighter: '✈', bomber: '✈✈', missile: '▲', launcher: '◆'};
+const FORCE_ICONS = Object.fromEntries(['tank', 'gunboat', 'frigate', 'fighter', 'bomber', 'missile', 'launcher'].map(k => [k, giSvg(k, 'gi mini')]));
 function forceLine(o) {
   const u = o === 0 ? mil.units : factions[o].units;
   if (!u) return '';
@@ -3122,7 +3193,7 @@ function buildForces() {
   $('tabs').innerHTML = BRANCHES.map(([b, label]) => `<button data-b="${b}" role="tab">${label}<i id="tq-${b}"></i></button>`).join('');
   $('units').innerHTML = Object.entries(UNITS).map(([key, u]) => `
     <div class="unit" data-branch="${u.branch}">
-      <svg viewBox="0 0 24 24" aria-hidden="true">${u.icon}</svg>
+      ${giSvg(key)}
       <div class="u-body"><b>${u.name} <span class="count" id="uc-${key}"></span></b><p>${u.desc}</p>
         <small>${L(u.cost + ' gold', u.cost + ' সোনা')}</small><small class="req" id="ur-${key}"></small></div>
       <button class="train" data-u="${key}">${L('Train', 'প্রশিক্ষণ')}</button>
@@ -3178,7 +3249,7 @@ function updateConquer() {
   $('conqlabel').textContent = zsecured(z, 0) ? L(name + ' is yours', name + ' আপনার') : L('Conquer ' + name, 'দখল: ' + name);
   if (zsecured(z, 0)) { $('conqinfo').textContent = L('Secured — build in the card below', 'দখলে — নিচের কার্ডে নির্মাণ করুন'); return; }
   const need = areaEstimate('z', z);
-  const send = Math.min(committedTroops(), Math.ceil(need * 1.1));
+  const send = Math.min(committedTroops(), Math.max(25, Math.ceil(need * 1.1)));
   $('conqinfo').textContent = ok ? L(`Upazila · ~${fmt(need)} troops · sends ${fmt(send)}`, `উপজেলা · ~${fmt(need)} সৈন্য · যাবে ${fmt(send)}`) + (send >= need ? ' ✓' : '') : L('Not touching your land', 'আপনার এলাকার পাশে নয়');
 }
 
@@ -3335,6 +3406,12 @@ const overlayOpen = () => !$('intro').hidden || !$('end').hidden;
 function clickAt(x, y) {
   if (overlayOpen()) return;
   const v = villageAtPoint(x, y);
+  if (aim) {
+    const A = AIMS[aim];
+    if (v && A.can(v)) { selected = v; setAim(null); A.fire(v); }
+    else { $('status').textContent = A.bad(); sound('deny'); }
+    return;
+  }
   if (!v) { selected = null; selDistrict = selZone = -1; updatePanel(); return; }
   const now = performance.now();
   if (lastClick.v && lastClick.v.zone === v.zone && now - lastClick.t < 400 && canConquerZ(v.zone)) {
@@ -3418,9 +3495,9 @@ $('attack').onclick = () => doAttack();
 $('conquerd').onclick = conquerHere;
 $('conqdist').onclick = conquerDistrictHere;
 $('wbuild').onclick = () => buildWonder();
-$('landing').onclick = () => doLanding();
-$('airstrike').onclick = () => doAirstrike();
-$('missile').onclick = () => doMissile();
+$('landing').onclick = () => useStrike('landing');
+$('airstrike').onclick = () => useStrike('air');
+$('missile').onclick = () => useStrike('missile');
 $('ranks').addEventListener('pointerdown', e => {
   const t = e.target.closest('[data-truce]'), w = e.target.closest('[data-war]');
   const al = e.target.closest('[data-ally]'), aid = e.target.closest('[data-aid]'), lv = e.target.closest('[data-leave]');
@@ -3547,6 +3624,7 @@ document.addEventListener('keydown', e => {
   const tag = e.target.tagName;
   const key = e.key.toLowerCase();
   if (key === 'escape') {
+    if (aim) { setAim(null); $('status').textContent = ''; updatePanel(); return; }
     if (!$('intro').hidden && (started || $('intro').dataset.help)) closeIntro();
     else if (!$('end').hidden) $('end').hidden = true;
     else { selected = null; selDistrict = selZone = -1; updatePanel(); }
@@ -3556,9 +3634,9 @@ document.addEventListener('keydown', e => {
   if (key === ' ' && tag !== 'BUTTON') { e.preventDefault(); togglePause(); }
   else if (key === 'c') doAttack();
   else if (key === 'd') { if (e.shiftKey) conquerDistrictHere(); else conquerHere(); }
-  else if (key === 'l') doLanding();
-  else if (key === 'a') doAirstrike();
-  else if (key === 'r') doMissile();
+  else if (key === 'l') useStrike('landing');
+  else if (key === 'a') useStrike('air');
+  else if (key === 'r') useStrike('missile');
   else if (key === 's') cycleSpeed();
   else if (key === 'm') $('sound').click();
   else if (key === 'h' || key === '?') $('help').click();

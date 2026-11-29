@@ -20,4 +20,5 @@ Then open http://localhost:8765.
 
 - Borders: [geoBoundaries](https://www.geoboundaries.org) (ADM1–2 CC BY 4.0, ADM3 CC BY 3.0 IGO).
 - Rivers: © OpenStreetMap contributors (ODbL).
+- Unit icons: [game-icons.net](https://game-icons.net) by Skoll, Lorc, Delapouite and Cathelineau (CC BY 3.0).
 - Village plots are generated for gameplay.
