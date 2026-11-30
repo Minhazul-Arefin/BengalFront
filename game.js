@@ -87,6 +87,21 @@ const TECHS = {
   guidance:    {en: 'Missile guidance', bn: 'ক্ষেপণাস্ত্র নির্দেশনা', cost: 450, days: 8, need: 'radar', eff: ['Missiles hit a wider area', 'ক্ষেপণাস্ত্র আরও বড় এলাকায় আঘাত হানে']},
   fortress:    {en: 'Fortress doctrine', bn: 'দুর্গ নীতি', cost: 450, days: 8, need: 'engineering', eff: ['Your villages cost another 15% more to capture', 'আপনার গ্রাম দখলে আরও ১৫% বেশি সৈন্য লাগে']},
 };
+// Rival personalities: each AI faction gets one at the start of a game.
+const PERSONAS = {
+  warlord:  {icon: '⚔', en: 'Warlord', bn: 'যুদ্ধবাজ', desc: ['Attacks often with big armies and rarely makes peace.', 'প্রায়ই বড় বাহিনী নিয়ে আক্রমণ করে, সহজে শান্তি চায় না।'], ratio: 1.3, calm: 0, trust: -.2, gold: 1, mil: 1.5, build: 1},
+  merchant: {icon: '💰', en: 'Merchant', bn: 'বণিক', desc: ['Rich, researches a lot, happy to trade and make peace.', 'ধনী, বেশি গবেষণা করে, বাণিজ্য ও শান্তিতে আগ্রহী।'], ratio: .85, calm: .3, trust: .25, gold: 1.4, mil: .7, build: 1},
+  turtle:   {icon: '🛡', en: 'Turtle', bn: 'রক্ষণশীল', desc: ['Builds defences and cities, expands slowly.', 'প্রতিরক্ষা ও শহর গড়ে, ধীরে বাড়ে।'], ratio: .7, calm: .4, trust: .1, gold: 1.1, mil: .8, build: 2},
+  striker:  {icon: '🚀', en: 'Striker', bn: 'ঝটিকা', desc: ['Loves airstrikes, naval landings and missiles.', 'বিমান হামলা, নৌ-অবতরণ ও ক্ষেপণাস্ত্র পছন্দ করে।'], ratio: 1, calm: .1, trust: 0, gold: 1, mil: 2.5, build: 1},
+};
+const persona = o => PERSONAS[factions?.[o]?.persona] || PERSONAS.turtle;
+const personaTag = o => { const P = persona(o); return `<span class="ptag" title="${L(P.desc[0], P.desc[1])}">${P.icon} ${L(P.en, P.bn)}</span>`; };
+function dealPersonas() {
+  const keys = Object.keys(PERSONAS);
+  const deck = [...keys, pick(keys), pick(keys)].sort(() => Math.random() - .5);
+  factions.forEach((f, o) => { if (o) f.persona = deck[(o - 1) % deck.length]; });
+}
+
 const tech = (o, k) => !!factions?.[o]?.tech?.[k];
 const techName = k => L(TECHS[k].en, TECHS[k].bn);
 const techCost = k => TECHS[k].cost;
@@ -835,6 +850,36 @@ function mapTexts() {
   $('mapinfo').textContent = L(`${fmt(villages.length)} villages · avg ${avg.toFixed(1)} km²`, `${fmt(villages.length)}টি গ্রাম · গড় ${avg.toFixed(1)} বর্গকিমি`);
 }
 
+// ---------- Scenarios ----------
+const SCENARIOS = {
+  sylhet:  {en: 'Tea hills of Sylhet', bn: 'সিলেটের চা-বাগান', map: 'sylhet', start: 'Sylhet', rivals: 3,
+    desc: ['Sylhet division, three rivals close by. Hold 75% to win.', 'সিলেট বিভাগ, কাছেই তিন প্রতিপক্ষ। ৭৫% দখলে জয়।']},
+  coast:   {en: 'Hold the coast', bn: 'উপকূল রক্ষা', map: 'bd-quick', start: "Cox's Bazar", rivals: 6, deadline: 90,
+    desc: ['Start in Cox’s Bazar. Own 60% of every coastal village by day 90.', 'কক্সবাজারে শুরু। ৯০ দিনের মধ্যে সব উপকূলীয় গ্রামের ৬০% দখল করুন।'],
+    goal: () => L(`Coast ${Math.round(coastShare() * 100)}/60%`, `উপকূল ${N(Math.round(coastShare() * 100))}/৬০%`), check: () => coastShare() >= .6},
+  capital: {en: 'March on Dhaka', bn: 'ঢাকা অভিমুখে', map: 'bd-quick', start: 'Panchagarh', rivals: 6, deadline: 100,
+    desc: ['Start in the far north. Take all of Dhaka district by day 100.', 'সুদূর উত্তরে শুরু। ১০০ দিনের মধ্যে পুরো ঢাকা জেলা দখল করুন।'],
+    goal: () => L(`Dhaka ${Math.round(share(distIdx('Dhaka'), 0) * 100)}%`, `ঢাকা ${N(Math.round(share(distIdx('Dhaka'), 0) * 100))}%`), check: () => secured(distIdx('Dhaka'), 0)},
+  delta:   {en: 'Sundarbans delta', bn: 'সুন্দরবনের বদ্বীপ', map: 'khulna', start: 'Bagerhat', rivals: 6,
+    desc: ['Six rivals crowd Khulna division. Start on the Sundarbans edge; hold 75%.', 'খুলনা বিভাগে ছয় প্রতিপক্ষ। সুন্দরবনের কিনারে শুরু; ৭৫% দখল করুন।']},
+};
+let scenId = '';
+const scen = () => SCENARIOS[scenId] || null;
+const distIdx = en => dinfo.findIndex(d => d.en === en);
+let coastTotal = 0;
+const coastShare = () => { let n = 0; for (const v of villages) if (v.coastal && v.owner === 0) n++; return n / Math.max(1, coastTotal); };
+function startScenario() {
+  const S = scen(), k = distIdx(S.start);
+  const v = k >= 0 ? (dinfo[k].center || villages.find(x => x.district === k)) : pick(villages);
+  selected = v;
+  start(v, S.rivals);
+  banner(L(S.en, S.bn), '#f6c95c');
+  log(L('Scenario: ' + S.desc[0], 'দৃশ্যপট: ' + S.desc[1]), 0, true);
+  $('status').textContent = L(S.desc[0], S.desc[1]);
+  zoomToVillage(v, 3);
+  updatePanel();
+}
+
 // ---------- Game state ----------
 let conquerAll = false;
 let autoConquer = false; // spare troops take neighbouring upazilas on their own
@@ -861,6 +906,7 @@ function reset() {
   difficulty = DIFFS[store.diff] ? store.diff : 'normal';
   const d = DIFFS[difficulty];
   factions = names.map((_, i) => ({troops: i ? d.aiStart || 180 : d.start, gold: 100, cooldown: 0, units: {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}, navalCd: 0, airCd: 0, tech: {}, lab: null}));
+  dealPersonas();
   owned = names.map(() => 0);
   zbuild = zinfo.map(() => ({}));
   wonders = dinfo.map(() => 0);
@@ -875,8 +921,11 @@ function reset() {
   stats = {captured: 0, lost: 0, peak: 0, built: 0, forts: 0, repelled: 0, strikes: 0, landings: 0};
   mil = {units: Object.fromEntries(Object.keys(UNITS).map(k => [k, 0])), queue: Object.fromEntries(BRANCHES.map(([b]) => [b, []])), airCd: 0, navalCd: 0, missileCd: 0};
   conquerAll = canKeep = freePlay = false;
+  scenId = SCENARIOS[store.scen]?.map === currentMap.id ? store.scen : '';
+  coastTotal = villages.reduce((a, v) => a + (v.coastal ? 1 : 0), 0);
   autoConquer = difficulty === 'easy';
   if (typeof setAim === 'function') setAim(null);
+  if (typeof closeCoach === 'function' && tipNow) { tipNow = null; $('coach').hidden = true; }
   gameId++;
   boats = [];
   parts.length = 0;
@@ -905,13 +954,17 @@ function cluster(v, owner, n) {
   for (const c of list.slice(0, n)) take(c, owner, true);
 }
 
-function start(village) {
+function start(village, rivals = names.length - 1) {
   const size = Math.max(1, Math.round(villages.length * .0015));
   cluster(village, 0, size);
   factions[0].troops += size * 8;
   const minD = Math.sqrt(W * H) / 5;
   const starts = [village];
+  store.life = store.life || {};
+  store.life.games = (store.life.games || 0) + 1;
+  save();
   for (let k = 1; k < names.length; k++) {
+    if (k > rivals) { eliminated.add(k); continue; }
     let spot = null;
     for (let tries = 0; tries < 400 && !spot; tries++) {
       const c = pick(villages);
@@ -928,6 +981,7 @@ function start(village) {
   log(L('Your banner rises over ' + village.districtName + '.', village.districtName + '-এ আপনার পতাকা উড়ল।'), 0, true);
   recordHistory();
   sound('start');
+  setTimeout(tipTick, 1500);
   $('status').textContent = L('Click neutral land or a rival next to you, then Attack — or double-click it.', 'পাশের নিরপেক্ষ এলাকা বা প্রতিপক্ষে ক্লিক করে আক্রমণ দিন — অথবা ডাবল-ক্লিক করুন।');
 }
 
@@ -1029,8 +1083,8 @@ function standings() {
 // First 10 cities give +10% each, the next 40 give +3% each.
 const cityBoost = c => 1 + .1 * Math.min(10, c.cities) + .03 * clamp(c.cities - 10, 0, 40);
 const troopCap = c => (180 + c.villages * 8) * cityBoost(c) * (tech(c.o, 'conscript') ? 1.2 : 1);
-const regen = c => (2 + c.villages / 7) * (cityBoost(c) + (c.resGrowth || 0)) * (tech(c.o, 'irrigation') ? 1.15 : 1);
-const income = c => (1 + Math.floor(Math.sqrt(c.villages) / 2) + (c.resGold || 0)) * (1 + (tech(c.o, 'jute') ? .25 : 0) + (tech(c.o, 'banking') ? .25 : 0));
+const regen = c => (2 + c.villages / 7) * (cityBoost(c) + (c.resGrowth || 0)) * (tech(c.o, 'irrigation') ? 1.15 : 1) * (world.fest > ticks ? 1.25 : 1);
+const income = c => (1 + Math.floor(Math.sqrt(c.villages) / 2) + (c.resGold || 0)) * (1 + (tech(c.o, 'jute') ? .25 : 0) + (tech(c.o, 'banking') ? .25 : 0)) * (c.o > 0 ? persona(c.o).gold : world.boom > ticks ? 1.5 : 1);
 
 const tankDiscount = () => Math.min(.4, mil.units.tank * .08);
 const landingMult = () => Math.max(1, 1.3 - .06 * mil.units.gunboat) * (tech(0, 'pilots') ? .9 : 1);
@@ -1055,6 +1109,8 @@ function captureCost(v, attacker = 0, mode = 'land') {
   if (v.owner >= 0) cost *= 1 + (tech(v.owner, 'embank') ? .15 : 0) + (tech(v.owner, 'fortress') ? .15 : 0);
   if (attacker >= 0 && tech(attacker, 'drill')) cost *= .9;
   cost = Math.ceil(cost);
+  if (monsoon() && v.waterside) cost = Math.ceil(cost * 1.25);
+  else if (winter()) cost = Math.ceil(cost * .9);
   if (v.shaken > ticks) cost = Math.ceil(cost / 2);
   if (attacker === 0) cost = Math.ceil(cost * (mode === 'naval' ? landingMult() : 1 - tankDiscount()) * (DIFFS[difficulty].cheap || 1));
   else if (attacker > 0) cost = Math.ceil(cost * (mode === 'naval' ? 1.3 : 1 - Math.min(.4, (factions[attacker].units?.tank || 0) * .08)));
@@ -1184,6 +1240,12 @@ function checkOutcome() {
     endGame(!!held, true);
     return;
   }
+  const S = scen();
+  if (S?.check && held) {
+    if (S.check()) { over = true; endGame(true); return; }
+    if (S.deadline && day() > S.deadline) { world.timeout = true; over = true; endGame(false); }
+    return;
+  }
   const rivalsAlive = owned.some((n, o) => o && n && !factions[o].ally);
   if (held && held < villages.length * .75 && rivalsAlive) return;
   over = true;
@@ -1235,10 +1297,12 @@ function aiTurn(o, d) {
     }
   }
   if (!any) return;
+  const P = persona(o);
   aiBuild(o, d);
   aiTrain(o, d);
   if (ticks > 20 * TICKS_PER_DAY && aiMilitary(o, d)) return;
   if (attacks.some(a => a.attacker === o) && Math.random() < .6) return;
+  if (Math.random() < P.calm && !border.has(-1)) return;
   let target = null;
   const onPlayer = attacks.filter(a => a.target === 0 && a.attacker !== o).length;
   const sparePlayer = ticks < d.grace * TICKS_PER_DAY || onPlayer >= d.gang;
@@ -1254,14 +1318,16 @@ function aiTurn(o, d) {
     }
     shared = enemies.filter(e => foes.has(e));
   }
-  if (shared.length && Math.random() < .7) target = pick(shared);
+  // An ally you asked to strike a rival goes after it first.
+  if (f.ally && f.focusUntil > ticks && owned[f.focus] && !atPeace(o, f.focus) && border.has(f.focus) && Math.random() < .8) target = f.focus;
+  else if (shared.length && Math.random() < .7) target = pick(shared);
   else if (border.has(-1) && (Math.random() < .8 || !enemies.length)) target = -1;
   else if (enemies.length) {
-    if (difficulty === 'hard' && enemies.includes(0) && Math.random() < .35) target = 0;
+    if (enemies.includes(0) && ((difficulty === 'hard' && Math.random() < .35) || (f.persona === 'warlord' && difficulty !== 'easy' && Math.random() < .25))) target = 0;
     else target = minBy(enemies, e => factions[e].troops / Math.max(1, owned[e]));
   }
   if (target === null) return;
-  const troops = Math.floor(f.troops * d.ratio);
+  const troops = Math.floor(f.troops * Math.min(.9, d.ratio * P.ratio));
   const aim = sample.get(target);
   if (troops >= 20) launchAttack(o, target, troops, null, false, aim ? {x: aim.x, y: aim.y} : null);
 }
@@ -1289,6 +1355,7 @@ function step() {
     trainTick();
     researchTick();
     weatherTick();
+    if (ticks % TICKS_PER_DAY === 0) { eventTick(); achCheck(); tipTick(); }
     checkEliminations();
     if (ticks % 5 === 0) recordHistory();
     checkOutcome();
@@ -1403,6 +1470,7 @@ function buildWonder(k = selDistrict, o = 0) {
   if (canWonder(k, o)) { if (!o) sound('deny'); return; }
   factions[o].gold -= WONDER_COST;
   wonders[k] = 1;
+  if (!o) stats.wonders = (stats.wonders || 0) + 1;
   dirty = true;
   const c = dinfo[k].center;
   if (c) {
@@ -1531,7 +1599,7 @@ function researchTick() {
 // Rivals pick a random available project when they have gold to spare.
 function aiResearch(o, d) {
   const f = factions[o];
-  if (f.lab || Math.random() > (d.milP ?? .05) * 2) return;
+  if (f.lab || Math.random() > (d.milP ?? .05) * 2 * (f.persona === 'merchant' ? 2 : 1)) return;
   const opts = Object.keys(TECHS).filter(k => !f.tech[k] && (!TECHS[k].need || f.tech[TECHS[k].need]) && f.gold >= TECHS[k].cost + 60);
   if (!opts.length) return;
   const k = pick(opts);
@@ -1719,7 +1787,7 @@ function doMissile(v = selected) {
 // Rivals build in upazilas they fully hold: cities first, then defense and bases.
 function aiBuild(o, d) {
   const f = factions[o];
-  if (Math.random() > d.cityP * 4) return;
+  if (Math.random() > d.cityP * 4 * persona(o).build) return;
   if (f.gold >= WONDER_COST + 60 && Math.random() < .5) {
     const k = dinfo.findIndex((_, i) => !canWonder(i, o));
     if (k >= 0) { buildWonder(k, o); return; }
@@ -1728,7 +1796,7 @@ function aiBuild(o, d) {
   for (let z = 0; z < zinfo.length; z++) if (zsecured(z, o)) mine.push(z);
   if (!mine.length) return;
   const z = pick(mine), b = zbuild[z], k = zinfo[z].district;
-  const order = difficulty === 'easy' ? ['city', 'defense'] : ['city', 'defense', 'barracks', 'airport', 'port', 'silo'];
+  const order = difficulty === 'easy' ? ['city', 'defense'] : f.persona === 'turtle' ? ['defense', 'city', 'barracks', 'port'] : f.persona === 'striker' ? ['airport', 'port', 'silo', 'city', 'defense', 'barracks'] : ['city', 'defense', 'barracks', 'airport', 'port', 'silo'];
   const want = order.filter(key => b[key] === undefined && (!BUILDINGS[key].water || zinfo[z].waterside)
     && builtInDistrict(k, key, o) < perDistrictMax(key)
     && (key === 'city' || key === 'defense' || !hasBuilding(o, key)));
@@ -1744,7 +1812,7 @@ function aiBuild(o, d) {
 // Rivals train units their bases support.
 function aiTrain(o, d) {
   const f = factions[o];
-  if (Math.random() > d.milP) return;
+  if (Math.random() > d.milP * persona(o).mil) return;
   const options = Object.keys(NEEDS).filter(key => {
     const n = countBuilding(o, NEEDS[key]);
     return n && f.units[key] < n * PER_BASE[key] && f.gold >= UNITS[key].cost + 40;
@@ -1760,7 +1828,7 @@ function aiMilitary(o, d) {
   const f = factions[o];
   if (f.airCd > 0) f.airCd--;
   if (f.navalCd > 0) f.navalCd--;
-  if (Math.random() > d.actP * 4) return false;
+  if (Math.random() > d.actP * 4 * persona(o).mil) return false;
   const roll = Math.random();
   if (f.units.missile > 0 && owned[0] > 50 && !atPeace(o, 0) && ticks > d.grace * TICKS_PER_DAY && roll < .3) { aiMissile(o); return true; }
   const enemies = owned.map((n, e) => e).filter(e => e !== o && owned[e] > 0 && !atPeace(o, e) && !(e === 0 && ticks < d.grace * TICKS_PER_DAY));
@@ -1855,10 +1923,11 @@ function weatherTick() {
     if (ticks >= w.at) landfall(w);
     return;
   }
-  if (ticks < 12 * TICKS_PER_DAY || Math.random() > 1 / (TICKS_PER_DAY * 18)) return;
+  const sx = seasonIdx();
+  if (ticks < 12 * TICKS_PER_DAY || Math.random() > (sx === 0 || sx === 1 || sx === 3 ? 1.6 : .4) / (TICKS_PER_DAY * 18)) return;
   const coastal = dinfo.map((d, k) => k).filter(k => villages.some(v => v.district === k && v.coastal));
   const river = dinfo.map((d, k) => k).filter(k => dinfo[k].waterside && !coastal.includes(k));
-  const cyclone = coastal.length && (Math.random() < .55 || !river.length);
+  const cyclone = coastal.length && sx !== 1 && (sx === 0 || sx === 3 || Math.random() < .3 || !river.length);
   const pool = cyclone ? coastal : river;
   if (!pool.length) return;
   const k = pick(pool), c = dinfo[k].center;
@@ -1905,7 +1974,74 @@ function landfall(w) {
   log(L(`${name} hit ${dinfo[w.k].name}` + (yours ? `: ${fmt(yours)} of your villages battered` : '') + (wrecked.length ? `; destroyed your ${wrecked.join(', ')}` : '') + '.',
     `${name} ${dinfo[w.k].name}-এ আঘাত হেনেছে` + (yours ? `: আপনার ${fmt(yours)}টি গ্রাম ক্ষতিগ্রস্ত` : '') + (wrecked.length ? `; ধ্বংস: ${wrecked.join(', ')}` : '') + '।'), -1, true, yours > 0);
   banner(L(name + ' makes landfall', name + ' আঘাত হেনেছে'), w.type === 'cyclone' ? '#9cc8ff' : '#6fb7d8');
-  if (yours) sound('lost');
+  if (yours) { sound('lost'); if (w.type === 'cyclone') stats.storms = (stats.storms || 0) + 1; }
+}
+
+// ---------- Seasons and events ----------
+// The Bengali year has six seasons; here a game year is 60 days, 10 per season.
+const SEASONS = [
+  {icon: '☀', en: 'Summer', bn: 'গ্রীষ্ম', fx: ['Cyclone season on the coast', 'উপকূলে ঘূর্ণিঝড়ের মৌসুম']},
+  {icon: '🌧', en: 'Monsoon', bn: 'বর্ষা', fx: ['Rivers flood: attacks on river and coast villages cost 25% more', 'নদীতে বন্যা: নদী ও উপকূলের গ্রামে আক্রমণে ২৫% বেশি সৈন্য লাগে']},
+  {icon: '⛅', en: 'Early autumn', bn: 'শরৎ', fx: ['Calm weather', 'শান্ত আবহাওয়া']},
+  {icon: '🌾', en: 'Late autumn', bn: 'হেমন্ত', fx: ['Aman harvest brings gold; cyclones return', 'আমন ধান কাটায় সোনা আসে; আবার ঘূর্ণিঝড়']},
+  {icon: '❄', en: 'Winter', bn: 'শীত', fx: ['Dry roads: all attacks cost 10% less', 'শুকনো পথ: সব আক্রমণে ১০% কম সৈন্য লাগে']},
+  {icon: '🌸', en: 'Spring', bn: 'বসন্ত', fx: ['Pleasant weather', 'মনোরম আবহাওয়া']},
+];
+const seasonIdx = () => Math.floor(((day() - 1) % 60) / 10);
+const season = () => SEASONS[seasonIdx()];
+const monsoon = () => started && seasonIdx() === 1;
+const winter = () => started && seasonIdx() === 4;
+
+// Runs once per game day: season changes and random events.
+function eventTick() {
+  const si = seasonIdx();
+  if (world.season !== si) {
+    const first = world.season === undefined;
+    world.season = si;
+    if (!first) {
+      const S = SEASONS[si];
+      banner(S.icon + ' ' + L(S.en, S.bn), '#9cc8ff');
+      log(L(`${S.en} begins. ${S.fx[0]}.`, `${S.bn} শুরু। ${S.fx[1]}।`), -1, true);
+      if (si === 0) {   // Pohela Boishakh
+        world.fest = ticks + 5 * TICKS_PER_DAY;
+        log(L('Pohela Boishakh! New-year festivities: +25% troop growth for 5 days.', 'পহেলা বৈশাখ! নববর্ষের উৎসব: ৫ দিন সৈন্য বৃদ্ধি +২৫%।'), 0, true);
+      }
+      if (si === 3) {   // Aman harvest
+        factions.forEach((f, o) => { if (owned[o]) f.gold += Math.round(30 + owned[o] * .4); });
+        if (owned[0]) log(L(`Aman harvest: +${fmt(Math.round(30 + owned[0] * .4))} gold.`, `আমন ধান কাটা: +${fmt(Math.round(30 + owned[0] * .4))} সোনা।`), 0, true);
+      }
+    }
+  }
+  if (!world.nextEvent) world.nextEvent = ticks + (8 + Math.floor(Math.random() * 6)) * TICKS_PER_DAY;
+  if (ticks < world.nextEvent || !owned[0]) return;
+  world.nextEvent = ticks + (8 + Math.floor(Math.random() * 7)) * TICKS_PER_DAY;
+  const wet = villages.reduce((a, v) => a + (v.owner === 0 && v.waterside ? 1 : 0), 0);
+  const pool = ['jute', 'volunteers', 'cholera'];
+  if (wet > 5) pool.push('hilsa', 'hilsa');
+  const ev = pick(pool);
+  if (ev === 'hilsa') {
+    const g = Math.min(400, 20 + wet * 2);
+    factions[0].gold += g;
+    log(L(`Hilsa season: your river and coast villages land a big catch, +${fmt(g)} gold.`, `ইলিশের মৌসুম: আপনার নদী ও উপকূলের গ্রামে প্রচুর মাছ, +${fmt(g)} সোনা।`), 0, true);
+    banner(L('🐟 Hilsa season', '🐟 ইলিশের মৌসুম'), '#9cc8ff');
+  } else if (ev === 'jute') {
+    world.boom = ticks + 5 * TICKS_PER_DAY;
+    log(L('Jute boom: prices soar, +50% gold income for 5 days.', 'পাটের দাম চড়া: ৫ দিন সোনার আয় +৫০%।'), 0, true);
+    banner(L('🌿 Jute boom', '🌿 পাটের সুদিন'), '#f6c95c');
+  } else if (ev === 'volunteers') {
+    const add = Math.round(troopCap(standings()[0]) * .12);
+    factions[0].troops += add;
+    log(L(`Volunteers rally to your banner: +${fmt(add)} troops.`, `স্বেচ্ছাসেবকরা আপনার পতাকাতলে: +${fmt(add)} সৈন্য।`), 0, true);
+    banner(L('✊ Volunteers rally', '✊ স্বেচ্ছাসেবকদের যোগদান'), colors[0]);
+  } else {
+    // Cholera strikes you or a rival
+    const alive = factions.map((f, o) => o).filter(o => owned[o]);
+    const o = Math.random() < .4 ? 0 : pick(alive);
+    const lost = Math.round(factions[o].troops * .12);
+    factions[o].troops -= lost;
+    log(o ? L(`Cholera outbreak among ${names[o]}’s troops (−${fmt(lost)}).`, `${names[o]}-এর সেনাদলে কলেরা (−${fmt(lost)})।`)
+      : L(`Cholera outbreak in your camps: −${fmt(lost)} troops.`, `আপনার শিবিরে কলেরা: −${fmt(lost)} সৈন্য।`), o, o === 0, o === 0);
+  }
 }
 
 // ---------- Diplomacy ----------
@@ -1921,18 +2057,86 @@ function offerTruce(o) {
   factions[0].gold -= 50;
   const ratioS = strength(0) / Math.max(1, strength(o));
   const fighting = attacks.some(a => (a.attacker === o && a.target === 0) || (a.attacker === 0 && a.target === o));
-  const chance = clamp(.3 + (ratioS - 1) * .35 + (fighting ? .1 : 0) - (world.betrayals || 0) * .15, .05, .9);
+  const chance = clamp(.3 + (ratioS - 1) * .35 + (fighting ? .1 : 0) - (world.betrayals || 0) * .15 + persona(o).trust, .05, .9);
   if (Math.random() < chance) {
-    f.truceUntil = ticks + TRUCE_TICKS;
-    for (const a of [...attacks]) if ((a.attacker === o && a.target === 0) || (a.attacker === 0 && a.target === o)) endAttack(a, a.attacker === 0);
+    makeTruce(o);
     log(L(`${names[o]} accepted a 10-day truce.`, `${names[o]} ১০ দিনের যুদ্ধবিরতিতে রাজি হয়েছে।`), o, true);
-    banner(L('Truce with ' + names[o], names[o] + '-এর সঙ্গে যুদ্ধবিরতি'), colors[o]);
-    sound('build');
   } else {
     f.truceCd = ticks + 3 * TICKS_PER_DAY;
     log(L(`${names[o]} refused your truce (${Math.round(chance * 100)}% chance).`, `${names[o]} যুদ্ধবিরতি প্রত্যাখ্যান করেছে (সম্ভাবনা ছিল ${Math.round(chance * 100)}%)।`), o);
     sound('deny');
   }
+  updatePanel();
+}
+
+function makeTruce(o) {
+  factions[o].truceUntil = ticks + TRUCE_TICKS;
+  for (const a of [...attacks]) if ((a.attacker === o && a.target === 0) || (a.attacker === 0 && a.target === o)) endAttack(a, a.attacker === 0);
+  banner(L('Truce with ' + names[o], names[o] + '-এর সঙ্গে যুদ্ধবিরতি'), colors[o]);
+  sound('build');
+}
+
+// Tribute: pay enough gold and any rival takes a 10-day truce, no dice roll. Merchants are cheaper, warlords dearer.
+const tributeCost = o => Math.round((60 + strength(o) / 25) * ({merchant: .7, warlord: 1.5}[factions[o].persona] || 1));
+function payTribute(o) {
+  const cost = tributeCost(o);
+  if (!active() || !owned[o] || atPeace(0, o) || factions[0].gold < cost) { sound('deny'); return; }
+  factions[0].gold -= cost;
+  makeTruce(o);
+  log(L(`You paid ${names[o]} ${fmt(cost)} gold in tribute: 10 days of peace.`, `আপনি ${names[o]}-কে ${fmt(cost)} সোনা কর দিলেন: ১০ দিনের শান্তি।`), o, true);
+  updatePanel();
+}
+
+// Buy an upazila from a rival you're at peace with. Warlords never sell; nobody sells a big share of their land.
+function zoneSeller(z) {
+  if (z < 0 || !zinfo[z] || !started || over) return -1;
+  let best = -1, n = 0;
+  for (let o = 1; o < names.length; o++) { const c = zoneOwn[z * names.length + o]; if (c > n && atPeace(0, o)) { n = c; best = o; } }
+  return best;
+}
+const zonePrice = (z, o) => Math.round((80 + zoneOwn[z * names.length + o] * 3) * (factions[o].persona === 'merchant' ? .8 : 1));
+function sellBlock(z, o) {
+  const f = factions[o];
+  if (f.persona === 'warlord') return 'never';
+  if ((f.sellCd || 0) > ticks) return 'cd';
+  if (zoneOwn[z * names.length + o] > owned[o] * .3) return 'big';
+  if (factions[0].gold < zonePrice(z, o)) return 'gold';
+  return '';
+}
+function buyZone(z = selZone) {
+  const o = zoneSeller(z);
+  if (o < 0 || sellBlock(z, o)) { sound('deny'); return; }
+  const price = zonePrice(z, o);
+  factions[0].gold -= price;
+  factions[o].gold += price;
+  factions[o].sellCd = ticks + 3 * TICKS_PER_DAY;
+  const keep = Object.keys(zbuild[z]).filter(k => zbuild[z][k] === o);
+  let n = 0;
+  for (const v of villages) if (v.zone === z && v.owner === o) { take(v, 0, true); n++; }
+  for (const k of keep) zbuild[z][k] = 0;
+  stats.bought = (stats.bought || 0) + 1;
+  if (zinfo[z].center) ring(zinfo[z].center, '#ffe58a', 900);
+  log(L(`You bought ${fmt(n)} villages of ${zinfo[z].name} from ${names[o]} for ${fmt(price)} gold.`, `আপনি ${names[o]}-এর কাছ থেকে ${fmt(price)} সোনায় ${zinfo[z].name}-এর ${fmt(n)}টি গ্রাম কিনলেন।`), 0, true);
+  banner(L('Bought ' + zinfo[z].name, zinfo[z].name + ' কেনা হলো'), '#ffe58a');
+  sound('build');
+  updatePanel();
+}
+
+// Ask every ally to go after one rival for 8 days; those that border it attack at once.
+function callAllies(target) {
+  if (!active() || !owned[target] || atPeace(0, target)) return;
+  let sent = 0;
+  for (const [o, f] of factions.entries()) {
+    if (!o || !f.ally || !owned[o] || (f.callCd || 0) > ticks) continue;
+    f.focus = target;
+    f.focusUntil = ticks + 8 * TICKS_PER_DAY;
+    f.callCd = ticks + 3 * TICKS_PER_DAY;
+    const v = villages.find(x => x.owner === target && x.neighbors.some(n => n.owner === o));
+    if (v && f.troops > 60) { launchAttack(o, target, Math.floor(f.troops * .35), null, false, {x: v.x, y: v.y}); sent++; }
+  }
+  log(sent ? L(`Your allies march on ${names[target]}.`, `আপনার মিত্ররা ${names[target]}-এর দিকে এগোচ্ছে।`)
+    : L(`Your allies will hit ${names[target]} once they reach its border.`, `সীমান্তে পৌঁছালেই আপনার মিত্ররা ${names[target]}-এ আঘাত হানবে।`), 0, true);
+  sound('click');
   updatePanel();
 }
 
@@ -1955,7 +2159,7 @@ function offerAlliance(o) {
   const ratioS = strength(0) / Math.max(1, strength(o));
   const bigger = owned.some((n, x) => x && x !== o && n > owned[o]);   // a common threat makes friends
   const allies = factions.filter((x, i) => i && x.ally).length;
-  const chance = clamp(.35 + (ratioS - 1) * .25 + (bigger ? .15 : 0) - (world.betrayals || 0) * .2 - allies * .1, .05, .85);
+  const chance = clamp(.35 + (ratioS - 1) * .25 + (bigger ? .15 : 0) - (world.betrayals || 0) * .2 - allies * .1 + persona(o).trust, .05, .85);
   if (Math.random() < chance) {
     f.ally = true;
     log(L(`${names[o]} joined you in an alliance.`, `${names[o]} আপনার সঙ্গে মিত্রতা করেছে।`), o, true);
@@ -2019,9 +2223,100 @@ function dipButton(o) {
     const allyBtn = (f.allyCd || 0) > ticks ? '' : `<button class="dip" data-ally="${o}" ${factions[0].gold < ALLY_COST ? 'disabled' : ''}>${L('Offer alliance · 150g', 'মিত্রতা · ১৫০ সোনা')}</button>`;
     return `<span class="peace">🕊 ${L(d + 'd', d + ' দিন')}</span>${allyBtn}<button class="dip war" data-war="${o}">${L('Declare war', 'যুদ্ধ ঘোষণা')}</button>`;
   }
-  if ((f.truceCd || 0) > ticks) { const d = Math.ceil((f.truceCd - ticks) / TICKS_PER_DAY); return `<span class="refused">${L(`Talks closed ${d}d`, `আলোচনা বন্ধ ${d} দিন`)}</span>`; }
-  return `<button class="dip" data-truce="${o}" ${factions[0].gold < 50 ? 'disabled' : ''}>${L('Offer truce · 50g', 'যুদ্ধবিরতি · ৫০ সোনা')}</button>`;
+  const tc = tributeCost(o);
+  const tribute = `<button class="dip" data-tribute="${o}" ${factions[0].gold < tc ? 'disabled' : ''} title="${L('Guaranteed 10-day truce', 'নিশ্চিত ১০ দিনের যুদ্ধবিরতি')}">${L('Tribute · ' + fmt(tc) + 'g', 'কর · ' + fmt(tc) + ' সোনা')}</button>`;
+  const call = factions.some((x, i) => i && x.ally && owned[i] && (x.callCd || 0) <= ticks) ? `<button class="dip" data-call="${o}">${L('Allies: attack', 'মিত্ররা আক্রমণ করুক')}</button>` : '';
+  if ((f.truceCd || 0) > ticks) { const d = Math.ceil((f.truceCd - ticks) / TICKS_PER_DAY); return `<span class="refused">${L(`Talks closed ${d}d`, `আলোচনা বন্ধ ${d} দিন`)}</span>${tribute}${call}`; }
+  return `<button class="dip" data-truce="${o}" ${factions[0].gold < 50 ? 'disabled' : ''}>${L('Offer truce · 50g', 'যুদ্ধবিরতি · ৫০ সোনা')}</button>${tribute}${call}`;
 }
+
+// ---------- Achievements ----------
+const ACH = {
+  first:    {en: ['First victory', 'Win any campaign'], bn: ['প্রথম বিজয়', 'যেকোনো অভিযানে জয়'], win: () => true},
+  normal:   {en: ['Seasoned general', 'Win on Normal or Hard'], bn: ['অভিজ্ঞ সেনাপতি', 'সাধারণ বা কঠিন স্তরে জয়'], win: () => difficulty !== 'easy'},
+  hard:     {en: ['Iron will', 'Win on Hard'], bn: ['লৌহ সংকল্প', 'কঠিন স্তরে জয়'], win: () => difficulty === 'hard'},
+  blitz:    {en: ['Blitz', 'Win on Hard by day 100'], bn: ['ঝটিকা অভিযান', 'কঠিন স্তরে ১০০ দিনের মধ্যে জয়'], win: () => difficulty === 'hard' && day() <= 100},
+  swift:    {en: ['Swift campaign', 'Win any game by day 60'], bn: ['দ্রুত অভিযান', '৬০ দিনের মধ্যে যেকোনো জয়'], win: () => day() <= 60},
+  clean:    {en: ['No missiles needed', 'Win without firing a missile'], bn: ['ক্ষেপণাস্ত্র ছাড়াই', 'একটিও ক্ষেপণাস্ত্র না ছুড়ে জয়'], win: () => !stats.missiles},
+  total:    {en: ['The whole delta', 'Take every village on a map'], bn: ['পুরো বদ্বীপ', 'মানচিত্রের প্রতিটি গ্রাম দখল'], win: x => x.total},
+  allied:   {en: ['Band of brothers', 'Win together with an ally'], bn: ['ভ্রাতৃত্ব', 'মিত্রের সঙ্গে মিলে জয়'], win: x => x.allied},
+  storm:    {en: ['Weathered', 'Be hit by a cyclone and still win'], bn: ['ঝড় পেরিয়ে', 'ঘূর্ণিঝড়ের আঘাত সয়েও জয়'], win: () => stats.storms > 0},
+  wonders5: {en: ['Wonder builder', 'Build 5 wonders in one game'], bn: ['বিস্ময়ের কারিগর', 'এক খেলায় ৫টি বিস্ময় নির্মাণ'], live: () => stats.wonders >= 5},
+  wonders:  {en: ['Wonders of Bengal', 'Hold all 64 wonders at once'], bn: ['বাংলার বিস্ময়', 'একসঙ্গে ৬৪টি বিস্ময়ের মালিক'], live: () => dinfo.length >= 64 && wonders.every((b, k) => b && controller(k) === 0)},
+  cities:   {en: ['City planner', 'Own 25 cities at once'], bn: ['নগর পরিকল্পনাবিদ', 'একসঙ্গে ২৫টি শহর'], live: () => countBuilding(0, 'city') >= 25},
+  scholar:  {en: ['Scholar', 'Finish every research project'], bn: ['পণ্ডিত', 'সব গবেষণা সম্পন্ন'], live: () => Object.keys(TECHS).every(k => tech(0, k))},
+  admiral:  {en: ['Admiral', 'Make 5 naval landings in one game'], bn: ['নৌ-সেনাপতি', 'এক খেলায় ৫টি নৌ-অবতরণ'], live: () => stats.landings >= 5},
+  marshal:  {en: ['Sky marshal', 'Launch 10 airstrikes in one game'], bn: ['আকাশের অধিপতি', 'এক খেলায় ১০টি বিমান হামলা'], live: () => stats.strikes >= 10},
+  diplomat: {en: ['Diplomat', 'Have 2 allies at the same time'], bn: ['কূটনীতিক', 'একসঙ্গে ২টি মিত্র'], live: () => factions.filter((f, o) => o && f.ally && owned[o]).length >= 2},
+  deal:     {en: ['Land deal', 'Buy an upazila from a rival'], bn: ['জমির সওদা', 'প্রতিপক্ষের কাছ থেকে উপজেলা কেনা'], live: () => stats.bought > 0},
+  stories:  {en: ['Storyteller', 'Complete every scenario'], bn: ['গল্পকার', 'সব দৃশ্যপট সম্পন্ন'], live: () => Object.keys(SCENARIOS).every(k => store.scenDone?.[k])},
+};
+function achCheck(win = null) {
+  if (!started || !factions) return;
+  store.ach = store.ach || {};
+  for (const [id, A] of Object.entries(ACH)) {
+    if (store.ach[id]) continue;
+    if (!(win ? (A.win ? A.win(win) : A.live()) : A.live?.())) continue;
+    store.ach[id] = Date.now();
+    save();
+    const [t, d] = lang === 'bn' ? A.bn : A.en;
+    later(win ? 1600 : 0, () => banner('🏆 ' + t, '#f6c95c'));
+    log(L(`Achievement unlocked: ${t} (${d}).`, `অর্জন: ${t} (${d})।`), 0, true);
+  }
+}
+function renderAch() {
+  const got = store.ach || {}, life = store.life || {};
+  const ids = Object.keys(ACH);
+  $('achcount').textContent = `${N(ids.filter(i => got[i]).length)}/${N(ids.length)}`;
+  $('achlist').innerHTML = ids.map(id => { const [t, d] = lang === 'bn' ? ACH[id].bn : ACH[id].en; return `<div class="ach${got[id] ? ' got' : ''}"><b>${got[id] ? '🏆' : '🔒'} ${t}</b><small>${d}</small></div>`; }).join('');
+  $('lifestats').textContent = L(`Games ${fmt(life.games || 0)} · Wins ${fmt(life.wins || 0)} · Villages captured ${fmt(life.captured || 0)} · Wonders built ${fmt(life.wonders || 0)}`,
+    `খেলা ${fmt(life.games || 0)} · জয় ${fmt(life.wins || 0)} · দখল করা গ্রাম ${fmt(life.captured || 0)} · নির্মিত বিস্ময় ${fmt(life.wonders || 0)}`);
+}
+
+// ---------- Tips for the first games ----------
+const TIPS = [
+  ['start', () => started && owned[0] > 0, ['Your banner is planted', 'Double-click land next to your border to take a whole upazila. Auto-conquer in the Orders tab can expand for you too.'],
+    ['আপনার পতাকা উড়ছে', 'সীমান্তের পাশের এলাকায় ডাবল-ক্লিক করলে পুরো উপজেলা দখলের আদেশ যাবে। আদেশ ট্যাবের স্বয়ংক্রিয় দখলও আপনার হয়ে এলাকা বাড়াতে পারে।']],
+  ['zone', () => zinfo.some((_, z) => zsecured(z, 0)), ['An upazila is yours', 'Click inside it: the Orders tab shows its buildings. A City adds troops; bases unlock tanks, ships, planes and missiles.'],
+    ['একটি উপজেলা আপনার', 'এর ভেতরে ক্লিক করুন: আদেশ ট্যাবে স্থাপনা দেখাবে। শহর সৈন্য বাড়ায়; ঘাঁটি থেকে ট্যাংক, জাহাজ, বিমান ও ক্ষেপণাস্ত্র আসে।']],
+  ['research', () => factions[0].gold >= 150 && !factions[0].lab && !Object.keys(factions[0].tech).length, ['Spend your gold', 'The Research tab gives permanent bonuses. Irrigation or Jute trade are good first picks.'],
+    ['সোনা কাজে লাগান', 'গবেষণা ট্যাব স্থায়ী সুবিধা দেয়। শুরুতে সেচব্যবস্থা বা পাট বাণিজ্য ভালো।']],
+  ['attacked', () => attacks.some(a => a.target === 0 && a.attacker > 0), ['You’re under attack', 'Red rows in Orders are enemy fronts. Build a Defense, or open Ranks to offer a truce or pay tribute.'],
+    ['আপনি আক্রান্ত', 'আদেশ ট্যাবের লাল সারিগুলো শত্রুর ফ্রন্ট। প্রতিরক্ষা গড়ুন, অথবা র‍্যাংক ট্যাবে যুদ্ধবিরতি বা কর দিন।']],
+  ['base', () => ['barracks', 'airport', 'port', 'silo'].some(k => hasBuilding(0, k)), ['Base built', 'Open Forces to train units. For strikes, press a strike button in Orders, then click a target on the map.'],
+    ['ঘাঁটি তৈরি', 'বাহিনী ট্যাবে ইউনিট প্রশিক্ষণ দিন। হামলার জন্য আদেশ ট্যাবে হামলার বোতাম চেপে মানচিত্রে লক্ষ্যে ক্লিক করুন।']],
+  ['district', () => dinfo.some((_, k) => secured(k, 0)), ['A whole district', 'Select it to raise its famous wonder (300 gold): a lasting bonus while you hold over half the district.'],
+    ['পুরো একটি জেলা', 'জেলাটি বেছে এর বিখ্যাত বিস্ময় গড়ুন (৩০০ সোনা): জেলার অর্ধেকের বেশি দখলে থাকলে স্থায়ী সুবিধা।']],
+  ['rivals', () => day() >= 10, ['Know your rivals', 'Ranks shows each rival’s character. Merchants trade and make peace easily; Warlords rarely do. Buy land from rivals at peace with you.'],
+    ['প্রতিপক্ষকে চিনুন', 'র‍্যাংক ট্যাবে প্রত্যেক প্রতিপক্ষের স্বভাব দেখা যায়। বণিক সহজে শান্তি ও বাণিজ্য করে; যুদ্ধবাজ কদাচিৎ। শান্তিতে থাকা প্রতিপক্ষের জমি কেনা যায়।']],
+  ['monsoon', () => monsoon(), ['Monsoon', 'Rivers flood: attacks on river and coast villages cost 25% more until the rains end. Winter is the best season to attack.'],
+    ['বর্ষা', 'নদীতে বন্যা: বর্ষা শেষ না হওয়া পর্যন্ত নদী ও উপকূলের গ্রামে আক্রমণে ২৫% বেশি সৈন্য লাগে। আক্রমণের সেরা সময় শীত।']],
+  ['storm', () => !!world.weather, ['Storm warning', 'A Defense building shelters an upazila’s buildings from cyclones.'],
+    ['ঝড়ের সতর্কতা', 'প্রতিরক্ষা স্থাপনা ঘূর্ণিঝড় থেকে উপজেলার স্থাপনা রক্ষা করে।']],
+];
+let tipNow = null;
+function tipTick() {
+  if (store.tipsOff || tipNow || !started || over) return;
+  const seen = store.tipsSeen || {};
+  const t = TIPS.find(([id, when]) => !seen[id] && when());
+  if (t) showCoach(t);
+}
+function showCoach(t) {
+  tipNow = t;
+  const [title, text] = lang === 'bn' ? t[3] : t[2];
+  $('coachtitle').textContent = '💡 ' + title;
+  $('coachtext').textContent = text;
+  $('coach').hidden = false;
+}
+function closeCoach(off) {
+  if (tipNow) { store.tipsSeen = store.tipsSeen || {}; store.tipsSeen[tipNow[0]] = 1; }
+  if (off) store.tipsOff = true;
+  save();
+  tipNow = null;
+  $('coach').hidden = true;
+}
+$('coachok').onclick = () => { closeCoach(false); tipTick(); };
+$('coachoff').onclick = () => closeCoach(true);
 
 // ---------- Save & resume ----------
 const SAVE_KEY = 'bengalfront-save';
@@ -2034,7 +2329,7 @@ function snapshot() {
   const own = new Uint8Array(villages.length);
   villages.forEach((v, i) => { own[i] = v.owner + 1; });
   return {
-    v: 2, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll, autoConquer, freePlay,
+    v: 2, map: currentMap.id, n: villages.length, difficulty, ticks, speed, conquerAll, autoConquer, freePlay, scen: scenId,
     factions: fac, owners: toB64(own), zbuild, wonders, mil, stats, history, logs: logs.slice(0, 40),
     eliminated: [...eliminated], shaken: villages.filter(v => v.shaken > ticks).map(v => [v.id, v.shaken]),
     world: worldState(), savedAt: Date.now(),
@@ -2064,11 +2359,11 @@ function resumeGame() {
     if (v.owner >= 0) { owned[v.owner]++; distOwn[v.district * NF + v.owner]++; zoneOwn[v.zone * NF + v.owner]++; }
   });
   for (const [id, until] of s.shaken) villages[id].shaken = until;
-  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll; freePlay = !!s.freePlay; autoConquer = s.autoConquer ?? s.difficulty === 'easy';
+  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll; freePlay = !!s.freePlay; scenId = SCENARIOS[s.scen] ? s.scen : ''; autoConquer = s.autoConquer ?? s.difficulty === 'easy';
   if (s.wonders) wonders = s.wonders;
   if (s.zbuild) zbuild = s.zbuild;
   else (s.dbuild || []).forEach((b, k) => { const c = dinfo[k]?.center; if (c) Object.assign(zbuild[c.zone], b); });
-  factions = s.factions; for (const f of factions) { f.tech ||= {}; f.lab ??= null; } mil = s.mil; stats = s.stats; history = s.history; logs = s.logs;
+  factions = s.factions; for (const f of factions) { f.tech ||= {}; f.lab ??= null; f.persona ||= pick(Object.keys(PERSONAS)); } mil = s.mil; stats = s.stats; history = s.history; logs = s.logs;
   for (const [b] of BRANCHES) mil.queue[b] ||= [];
   for (const f of factions) { f.units ||= {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}; f.navalCd ||= 0; f.airCd ||= 0; }
   eliminated = new Set(s.eliminated);
@@ -2106,7 +2401,14 @@ function endGame(won, total = false) {
   log(won ? L('Victory on day ' + d + '!', 'দিন ' + d + '-এ বিজয়!') : L('Your last village has fallen.', 'আপনার শেষ গ্রামটিও হাতছাড়া হয়েছে।'), won ? 0 : -1, true, !won);
   banner(won ? L('Victory', 'বিজয়') : L('Defeat', 'পরাজয়'), won ? '#f6c95c' : '#ff7a70');
   sound(won ? 'win' : 'lose');
-  const key = currentMap.id + ':' + difficulty + (total ? ':all' : '');
+  if (won) achCheck({total, allied: factions.some((f, o) => o && f.ally && owned[o])});
+  const key = (scenId ? 'scen:' + scenId : currentMap.id) + ':' + difficulty + (total ? ':all' : '');
+  store.life = store.life || {};
+  store.life.captured = (store.life.captured || 0) + stats.captured;
+  store.life.wonders = (store.life.wonders || 0) + (stats.wonders || 0);
+  if (won) store.life.wins = (store.life.wins || 0) + 1;
+  if (won && scenId) { store.scenDone = store.scenDone || {}; store.scenDone[scenId] = 1; }
+  save();
   const prev = store.best[key];
   let bestLine = '';
   if (won) {
@@ -2117,7 +2419,7 @@ function endGame(won, total = false) {
     } else bestLine = L(`Best ${DIFFS[difficulty].label} victory: day ${prev}.`, `সেরা ${DIFFS[difficulty].label} বিজয়: দিন ${prev}।`);
   } else if (prev) bestLine = L(`Best ${DIFFS[difficulty].label} victory: day ${prev}.`, `সেরা ${DIFFS[difficulty].label} বিজয়: দিন ${prev}।`);
   const held = owned[0];
-  $('endkick').textContent = mapName(currentMap) + ' · ' + DIFFS[difficulty].label;
+  $('endkick').textContent = (scen() ? L(scen().en, scen().bn) + ' · ' : '') + mapName(currentMap) + ' · ' + DIFFS[difficulty].label;
   $('endtitle').textContent = won ? (total ? L('Total conquest', 'সম্পূর্ণ বিজয়') : factions.some((f, o) => o && f.ally && owned[o]) ? L('Allied victory', 'মিত্রজোটের বিজয়') : L('Victory', 'বিজয়')) : L('Defeat', 'পরাজয়');
   $('conquer').hidden = !canKeep;
   $('freeplay').hidden = !won;
@@ -2126,7 +2428,7 @@ function endGame(won, total = false) {
   $('endsub').textContent = allied ? L(`You and your allies hold the delta. Every enemy is gone by day ${d}.`, `আপনি ও আপনার মিত্ররা বদ্বীপ জয় করেছেন। দিন ${d}-এ সব শত্রু নির্মূল।`) : won
     ? (total ? L(`Every one of ${fmt(villages.length)} villages in ${mapName(currentMap)} is yours, on day ${d}.`, `দিন ${d}-এ ${mapName(currentMap)}-এর ${fmt(villages.length)}টি গ্রামের সবই এখন আপনার।`)
       : L(`You united ${Math.round(held / villages.length * 100)}% of ${mapName(currentMap)} in ${d} days. Keep going to take it all?`, `${d} দিনে আপনি ${mapName(currentMap)}-এর ${Math.round(held / villages.length * 100)}% একত্র করেছেন। বাকিটাও দখল করবেন?`))
-    : L(`Your front collapsed on day ${d}.`, `দিন ${d}-এ আপনার ফ্রন্ট ভেঙে পড়েছে।`);
+    : world.timeout ? L(`Time ran out on day ${d}: the scenario goal wasn’t met.`, `দিন ${d}-এ সময় শেষ: দৃশ্যপটের লক্ষ্য পূরণ হয়নি।`) : L(`Your front collapsed on day ${d}.`, `দিন ${d}-এ আপনার ফ্রন্ট ভেঙে পড়েছে।`);
   $('endstats').innerHTML = [[L('Days', 'দিন'), N(d)], [L('Villages', 'গ্রাম'), fmt(held)], [L('Peak', 'সর্বোচ্চ'), fmt(stats.peak)], [L('Captured', 'দখল'), fmt(stats.captured)], [L('Lost', 'হারানো'), fmt(stats.lost)], [L('Cities built', 'নির্মিত শহর'), N(stats.built)]]
     .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   $('best').textContent = bestLine;
@@ -3237,7 +3539,10 @@ function updatePanel() {
   $('forts').textContent = N(c0.districts + '/' + dinfo.length);
 
   $('day').textContent = L('Day ' + day(), 'দিন ' + day());
-  $('goal').textContent = freePlay ? L('Free play', 'মুক্ত খেলা') : L(conquerAll ? 'Goal 100%' : 'Goal 75%', conquerAll ? 'লক্ষ্য 100%' : 'লক্ষ্য 75%');
+  $('season').textContent = started ? season().icon + ' ' + L(season().en, season().bn) : '';
+  $('season').title = started ? L(season().fx[0], season().fx[1]) + (world.fest > ticks ? L(' · Festival: +25% growth', ' · উৎসব: +২৫% বৃদ্ধি') : '') + (world.boom > ticks ? L(' · Jute boom: +50% gold', ' · পাটের সুদিন: +৫০% সোনা') : '') : '';
+  $('season').hidden = !started;
+  $('goal').textContent = freePlay ? L('Free play', 'মুক্ত খেলা') : scen()?.goal ? scen().goal() + (scen().deadline ? L(` · by day ${scen().deadline}`, ` · দিন ${N(scen().deadline)}`) : '') : L(conquerAll ? 'Goal 100%' : 'Goal 75%', conquerAll ? 'লক্ষ্য 100%' : 'লক্ষ্য 75%');
   $('goalmark').style.left = conquerAll ? '100%' : '75%';
   $('diffpill').textContent = DIFFS[difficulty].label;
   const state = $('state');
@@ -3259,7 +3564,7 @@ function updatePanel() {
     .map(({owner, villages: held}) => `<div class="rank${owner === 0 ? ' player' : ''}${owner && eliminated.has(owner) ? ' out' : ''}">
       <span class="dot" style="background:${colors[owner]}"></span><span>${names[owner]}</span>
       <span class="bar"><i style="width:${held / max * 100}%;background:${colors[owner]}"></i></span><b>${fmt(held)}</b>
-      <small class="forcesline">${forceLine(owner)}${dipButton(owner)}</small></div>`).join('');
+      <small class="forcesline">${owner && owned[owner] ? personaTag(owner) : ''}${forceLine(owner)}${dipButton(owner)}</small></div>`).join('');
 
   $('auto').checked = autoConquer;
   $('autoinfo').textContent = !autoConquer ? L('Off — you choose every target', 'বন্ধ — প্রতিটি লক্ষ্য আপনি বাছবেন')
@@ -3479,6 +3784,16 @@ function updateDistrict() {
     btn.classList.toggle('built', owner === 0);
     $('bs-' + key).textContent = owner === 0 ? L('Built ✓', 'নির্মিত ✓') : owner > 0 ? L(names[owner] + '’s', names[owner] + '-এর') : why && why !== 'run' && why !== 'hold' ? buildText(why, z, key) : L(bcost(key) + ' gold', bcost(key) + ' সোনা');
   }
+  const seller = zoneSeller(z);
+  $('zbuy').hidden = seller < 0;
+  if (seller >= 0) {
+    const why = sellBlock(z, seller), price = zonePrice(z, seller);
+    $('zbuy').disabled = !!why;
+    $('zbuy').textContent = why === 'never' ? L(`${names[seller]} is a warlord: they never sell land`, `${names[seller]} যুদ্ধবাজ: জমি বিক্রি করে না`)
+      : why === 'big' ? L(`${names[seller]} won’t sell this much of their land`, `${names[seller]} এত বড় অংশ বিক্রি করবে না`)
+      : why === 'cd' ? L(`${names[seller]} just sold land; ask again later`, `${names[seller]} সম্প্রতি জমি বেচেছে; পরে চেষ্টা করুন`)
+      : L(`💰 Buy ${names[seller]}’s part of ${zi.name} · ${fmt(price)} gold`, `💰 ${zi.name}-এ ${names[seller]}-এর অংশ কিনুন · ${fmt(price)} সোনা`);
+  }
   $('dhint').textContent = zsecured(z, 0) ? L('Choose a building. Each district allows 3 army bases, 3 naval bases and 1 air base; cities, defenses and missile bases fit in every upazila.', 'একটি স্থাপনা বেছে নিন। প্রতি জেলায় ৩টি সেনানিবাস, ৩টি নৌঘাঁটি ও ১টি বিমানঘাঁটি; শহর, প্রতিরক্ষা ও ক্ষেপণাস্ত্র ঘাঁটি প্রতিটি উপজেলায়।')
     : L(`Hold all ${fmt(zi.total)} villages in ${zi.name} to unlock buildings.`, `স্থাপনা খুলতে ${zi.name}-এর ${fmt(zi.total)}টি গ্রামের সবই দখল করুন।`);
 }
@@ -3600,7 +3915,7 @@ function clickAt(x, y) {
   lastClick = {v, t: now};
   selected = v;
   if (sideTab !== 'orders') setSideTab('orders');
-  if (!started) start(v);
+  if (!started) { if (scen()) { closeIntro(); startScenario(); return; } start(v); }
   else sound('click');
   updatePanel();
 }
@@ -3682,7 +3997,11 @@ $('ranks').addEventListener('pointerdown', e => {
   if (al && !al.disabled) offerAlliance(Number(al.dataset.ally));
   if (aid && !aid.disabled) requestAid(Number(aid.dataset.aid));
   if (lv) leaveAlliance(Number(lv.dataset.leave));
+  const tr = e.target.closest('[data-tribute]'), cl = e.target.closest('[data-call]');
+  if (tr && !tr.disabled) payTribute(Number(tr.dataset.tribute));
+  if (cl) callAllies(Number(cl.dataset.call));
 });
+$('zbuy').onclick = () => buyZone();
 $('fronts').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-recall]');
   if (b) recall(Number(b.dataset.recall));
@@ -3708,9 +4027,29 @@ function openIntro(asHelp) {
   $('intro').dataset.help = asHelp ? '1' : '';
   $('diffwrap').hidden = asHelp;
   $('mapwrap').hidden = asHelp;
-  $('go').textContent = asHelp ? L('Resume campaign', 'অভিযানে ফিরুন') : L('New campaign: choose your start →', 'নতুন অভিযান: শুরুর জায়গা বাছুন →');
+  $('scenwrap').hidden = asHelp;
+  renderScens();
+  renderAch();
+  $('go').textContent = goText(asHelp);
   updateContinue();
   document.querySelectorAll('#diff button').forEach(b => b.classList.toggle('on', b.dataset.d === difficulty));
+}
+const goText = asHelp => asHelp ? L('Resume campaign', 'অভিযানে ফিরুন') : scen() ? L(`Start scenario: ${scen().en} →`, `দৃশ্যপট শুরু: ${scen().bn} →`) : L('New campaign: choose your start →', 'নতুন অভিযান: শুরুর জায়গা বাছুন →');
+function renderScens() {
+  const done = store.scenDone || {};
+  $('scens').innerHTML = `<button data-s="" class="${scenId ? '' : 'on'}"><b>${L('Open campaign', 'মুক্ত অভিযান')}</b><small>${L('Pick any map and start', 'যেকোনো মানচিত্র ও শুরু')}</small></button>`
+    + Object.entries(SCENARIOS).map(([id, S]) => `<button data-s="${id}" class="${scenId === id ? 'on' : ''}"><b>${done[id] ? '✓ ' : ''}${L(S.en, S.bn)}</b><small>${L(S.desc[0], S.desc[1])}</small></button>`).join('');
+  $('mapwrap').classList.toggle('dim', !!scenId);
+  document.querySelectorAll('#scens button').forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.s;
+      store.scen = id;
+      save();
+      const S = SCENARIOS[id];
+      if (S && S.map !== currentMap.id) { $('sceninfo').textContent = L('Generating…', 'তৈরি হচ্ছে…'); setTimeout(() => { loadMap(S.map); save(); reset(); $('sceninfo').textContent = ''; }, 20); }
+      else reset();
+    };
+  });
 }
 function closeIntro() {
   const help = $('intro').dataset.help;
@@ -3718,7 +4057,7 @@ function closeIntro() {
   if (help && started && !over) paused = helpWasPaused;
   updatePanel();
 }
-$('go').onclick = closeIntro;
+$('go').onclick = () => { const fresh = !$('intro').dataset.help && !started; closeIntro(); if (fresh && scen()) startScenario(); };
 $('continue').onclick = () => { $('continue').disabled = true; setTimeout(() => { resumeGame(); $('continue').disabled = false; }, 20); };
 setInterval(saveGame, 15000);
 addEventListener('pagehide', saveGame);
@@ -3736,6 +4075,7 @@ function renderMaps() {
   document.querySelectorAll('#maps button').forEach(b => {
     b.classList.toggle('on', b.dataset.m === currentMap?.id);
     b.onclick = () => {
+      store.scen = '';
       $('mapinfo').textContent = L('Generating…', 'তৈরি হচ্ছে…');
       setTimeout(() => { loadMap(b.dataset.m); save(); reset(); }, 20);
     };
@@ -3779,7 +4119,7 @@ function setLang(next) {
   renderMaps();
   if (currentMap) mapTexts();
   $('speed').textContent = N(speed || 1) + '×';
-  if (!$('intro').hidden) { $('go').textContent = $('intro').dataset.help ? L('Resume campaign', 'অভিযানে ফিরুন') : L('New campaign: choose your start →', 'নতুন অভিযান: শুরুর জায়গা বাছুন →'); updateContinue(); }
+  if (!$('intro').hidden) { $('go').textContent = goText($('intro').dataset.help); updateContinue(); renderScens(); renderAch(); }
   if (!started) $('status').textContent = L('Choose a starting village on the map.', 'মানচিত্রে একটি শুরুর গ্রাম বেছে নিন।');
   else $('status').textContent = '';
   logDirty = dirty = true;

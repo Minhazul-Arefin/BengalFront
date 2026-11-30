@@ -7,6 +7,9 @@ A real-scale territory conquest game of Bangladesh: about 70,000 villages, 485 u
 - Conquer upazila by upazila, then whole districts, and raise each district's famous wonder.
 - Build cities, army, naval and air bases; train tanks, gunboats, frigates, fighters, bombers and missiles.
 - Truces and alliances with rival factions, cyclones and floods, district resources, autosave.
+- Research tree, six Bengali seasons (monsoon floods, Aman harvest, Pohela Boishakh) and random events.
+- Rivals with personalities (Warlord, Merchant, Turtle, Striker); pay tribute, buy upazilas, call allies to attack.
+- Scenarios, achievements, first-game tips and free play after victory.
 
 ## Run locally
 

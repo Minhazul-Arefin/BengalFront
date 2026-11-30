@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
   <header class="masthead">
@@ -21,6 +21,7 @@
     <div class="hud" aria-live="polite">
       <span class="pill" id="day">Day 1</span>
       <span class="pill subtle" id="diffpill">Normal</span>
+      <span class="pill subtle season" id="season" hidden></span>
       <span class="pill state" id="state">Deploying</span>
       <button id="pause2" class="hudpause" title="Pause (Space)">❚❚ Pause</button>
     </div>
@@ -65,6 +66,11 @@
       </div>
 
       <div id="tip" class="tip" hidden></div>
+      <div id="coach" class="coach" hidden role="status">
+        <b id="coachtitle"></b>
+        <p id="coachtext"></p>
+        <div class="coachbtns"><button id="coachok" class="primary" data-bn="বুঝেছি">Got it</button><button id="coachoff" class="quiet" data-bn="টিপস বন্ধ">Hide tips</button></div>
+      </div>
       <div id="banner" class="banner" aria-live="assertive"></div>
 
       <div class="overlay" id="intro">
@@ -81,6 +87,10 @@
             <div class="maphead"><span data-bn="মানচিত্র">Map</span><small id="mapinfo"></small></div>
             <div class="maps" id="maps"></div>
           </div>
+          <div class="mapwrap scenwrap" id="scenwrap">
+            <div class="maphead"><span data-bn="দৃশ্যপট">Scenario</span><small id="sceninfo"></small></div>
+            <div class="scens" id="scens"></div>
+          </div>
           <div class="diff" id="diffwrap">
             <span data-bn="কাঠিন্য">Difficulty</span>
             <div class="seg" id="diff">
@@ -89,6 +99,11 @@
               <button data-d="hard" data-bn="কঠিন">Hard</button>
             </div>
           </div>
+          <details class="achs" id="achwrap">
+            <summary><span data-bn="🏆 অর্জন">🏆 Achievements</span> <b id="achcount"></b></summary>
+            <p class="lifestats" id="lifestats"></p>
+            <div class="achlist" id="achlist"></div>
+          </details>
           <button id="continue" class="big cont" hidden>Continue campaign</button>
           <button id="go" class="primary big">Choose your start →</button>
           <p class="keys" data-bn="<span><kbd>Space</kbd> বিরতি</span><span><kbd>D</kbd> / ডাবল-ক্লিক উপজেলা দখল</span><span><kbd>Shift+D</kbd> পুরো জেলা</span><span><kbd>C</kbd> ক্লিকের দিকে আক্রমণ</span><span><kbd>L</kbd> নৌ-অবতরণ</span><span><kbd>A</kbd> বিমান হামলা</span><span><kbd>R</kbd> ক্ষেপণাস্ত্র</span><span><kbd>1–4</kbd> সৈন্যের ভাগ</span><span><kbd>Scroll</kbd> / <kbd>+ −</kbd> জুম</span><span><kbd>Drag</kbd> সরান</span>">
@@ -212,6 +227,7 @@
             <div class="dc-head"><b id="zname">Upazila</b><span id="zshare"></span></div>
             <div class="dmeter"><i id="zbar"></i></div>
             <p class="zcount" id="zcount"></p>
+            <button id="zbuy" class="conqdist zbuy" hidden></button>
             <div class="builds" id="builds"></div>
             <p class="dhint" id="dhint"></p>
           </div>
@@ -251,7 +267,7 @@
       </section>
     </aside>
   </main>
-  <script src="geo.js?v=22"></script>
-  <script src="game.js?v=22"></script>
+  <script src="geo.js?v=23"></script>
+  <script src="game.js?v=23"></script>
 </body>
 </html>
