@@ -62,6 +62,11 @@ const GI = {
 "missile": "M18.78 25.97c2.6 25.278 9.316 48.72 19.532 69.75l-21.218-6.564L73.53 146.72l-.843-1.782c16.737 17.29 36.797 31.38 59.438 41.593-13.546-18.845-21.597-41.677-22.03-69.28 27.78.35 50.396 8.56 69.25 22.063-.627-1.4-1.284-2.776-1.94-4.157l.72.625-34.438-86.655-2.53 33.844c-30.974-31.598-73.044-52.084-122.376-57zm236.814 31.593L217.22 160.875c-30.663 7.52-54.566 32.236-60.907 63.344l-.188-.22-106.563 39.563 74.313 74.312 93-8.03.375-.033 23.03-2.468-77.31-94.938 13.28-13.28 89.406 109.75 10.875 13.374-17.124 1.844-28.22 3.03c14.52 17.126 30.304 33.143 47.22 47.907 7.62-56.784 52.175-102.042 108.625-110.717-14.72-16.738-30.68-32.346-47.75-46.688l-2.78 26.125-1.844 17.125L321.28 270l-107.874-88.03 13.25-13.25 93.094 75.905 2.22-20.844 7.905-91.936-74.28-74.28zM401.53 301.625c-8.783.408-17.306 1.827-25.436 4.156l13.875 16.908c7.51-2.534 15.37-4.323 23.467-5.282-3.863-5.344-7.814-10.62-11.906-15.78zm-43.78 11.25c-7.323 3.61-14.204 7.994-20.5 13.063l15.75 17.28c5.92-4.876 12.318-9.16 19.125-12.812l-14.375-17.53zm68 22.438c-7.92.117-15.616 1.157-22.97 3.03l14.5 17.688c6.108-1.82 12.447-3.043 18.97-3.686-3.387-5.76-6.865-11.445-10.5-17.03zm-102.03 3.53c-6.713 7.584-12.4 16.116-16.845 25.344l17.313 14.125c4.28-7.958 9.44-15.37 15.375-22.093l-15.844-17.376zm60.467 6.282c-6.67 3.247-12.908 7.267-18.625 11.875l16.282 17.875c5.34-4.382 11.15-8.233 17.312-11.47l-14.97-18.28zm-32 24.938c-5.204 6.153-9.673 12.96-13.25 20.28l17.97 14.688c3.305-6.06 7.202-11.76 11.624-17l-16.342-17.967zm94.094.218v.22c-45.915 0-82.96 36.985-83.06 82.875 39.248 20.8 81.966 35.93 127.06 44.313-8.284-45.328-23.3-88.145-44-127.407zM299.94 382.626c-2.38 8.6-3.743 17.625-3.97 26.938 4.937 3.885 9.96 7.664 15.063 11.343.93-8.58 2.75-16.88 5.44-24.812l-16.533-13.47zm32.156 26.25c-2 7.785-3.073 15.96-3.094 24.375 5.28 3.43 10.632 6.727 16.063 9.938.72-6.992 2.156-13.776 4.218-20.282l-17.186-14.03z",
 "launcher": "M490.74 21.411c-8.947.782-20.72 3.22-33.566 7.781-16.386 5.82-34.345 14.758-50.969 25.893l26.783 36.525c15.712-12.52 29.853-26.925 40.428-40.757 8.265-10.811 14.055-21.243 17.324-29.442zm-99.265 44.026L57.609 310.24l8.28 11.291 83.062-60.906 10.643 14.516-83.063 60.906 8.28 11.29 333.865-244.806zm-18.252 92.746L203.164 282.876l13.924 7.15L375.855 173.61zm-48.602 75.316l-35.775 26.234c3.899 3.046 8.821 4.856 14.213 4.856 12.809 0 23-10.191 23-23 0-2.855-.51-5.579-1.438-8.09zm-255.267 7.527L21.26 260.67l25.705 35.057 65.54-48.057zm226.705 40.948v30.615h14v-30.615a40.734 40.734 0 0 1-7 .615c-2.386 0-4.723-.219-7-.615zm-135.065 31.822l-65.54 48.058 25.706 35.06 33.194-39.964zm-117.9 7.09l-11.291 8.279 27.2 37.096 11.29-8.28zm236.965 9.703v78h46v-78zm-18 54.336l-61.426 71.664h23.709l37.717-44.004zm82 0v27.66l37.716 44.004h23.71zm-192 89.664v16h94v-16zm208 0v16h94v-16z"
 };
+// Base markers use the same icons: army base = tank, air base = jet, naval base = warship, missile base = rocket, defense = AA launcher.
+const BICON = {barracks: 'tank', airport: 'fighter', port: 'frigate', silo: 'missile', defense: 'launcher'};
+const GIP = {};
+const giPath = k => GIP[k] ||= new Path2D(GI[k]);
+const bIcon = (key, cls = 'gi mini') => BICON[key] ? giSvg(BICON[key], cls) : BUILDINGS[key].glyph;
 const giSvg = (k, cls = 'gi') => `<svg class="${cls}" viewBox="0 0 512 512" aria-hidden="true"><path d="${GI[k]}"/></svg>`;
 
 // District buildings: only buildable once you hold every village in the district.
@@ -1365,7 +1370,7 @@ function step() {
       aiTurn(o, d);
       faction.cooldown = d.cd[0] + Math.floor(Math.random() * d.cd[1]);
     });
-    if (autoConquer && ticks % 4 === 0) autoTick();
+    if (autoConquer && difficulty !== 'hard' && ticks % 4 === 0) autoTick();
     for (const a of [...attacks]) advance(a);
     trainTick();
     researchTick();
@@ -2389,7 +2394,7 @@ function resumeGame() {
     if (v.owner >= 0) { owned[v.owner]++; distOwn[v.district * NF + v.owner]++; zoneOwn[v.zone * NF + v.owner]++; }
   });
   for (const [id, until] of s.shaken) villages[id].shaken = until;
-  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll; freePlay = !!s.freePlay; scenId = SCENARIOS[s.scen] ? s.scen : ''; autoConquer = s.autoConquer ?? s.difficulty === 'easy';
+  ticks = s.ticks; speed = s.speed || 1; conquerAll = !!s.conquerAll; freePlay = !!s.freePlay; scenId = SCENARIOS[s.scen] ? s.scen : ''; autoConquer = s.difficulty !== 'hard' && (s.autoConquer ?? s.difficulty === 'easy');
   if (s.wonders) wonders = s.wonders;
   if (s.zbuild) zbuild = s.zbuild;
   else (s.dbuild || []).forEach((b, k) => { const c = dinfo[k]?.center; if (c) Object.assign(zbuild[c.zone], b); });
@@ -2618,62 +2623,142 @@ function updateBoats(now, dt) {
 }
 
 function drawBoat(x, y, head, owner, L, now, bob = 0) {
-  const w = L * .38;
+  const w = L * .34;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(head + Math.sin(now / 500 + bob) * .06);
-  ctx.strokeStyle = 'rgba(225, 242, 255, .5)';
-  ctx.lineWidth = L * .07;
+  ctx.rotate(head + Math.sin(now / 500 + bob) * .05);
+  // Wake: two foam lines and a soft trail behind the stern
+  const pulse = (now / 600 + bob) % 1;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 2; i++) {
+    const t = (pulse + i * .5) % 1;
+    ctx.strokeStyle = `rgba(235, 248, 255, ${.55 * (1 - t)})`;
+    ctx.lineWidth = L * .06;
+    ctx.beginPath();
+    ctx.moveTo(-L * .45, -w * .45); ctx.lineTo(-L * (.6 + t * .9), -w * (.6 + t * 1.3));
+    ctx.moveTo(-L * .45, w * .45); ctx.lineTo(-L * (.6 + t * .9), w * (.6 + t * 1.3));
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(235, 248, 255, .22)';
+  ctx.beginPath(); ctx.ellipse(-L * .75, 0, L * .35, w * .35, 0, 0, Math.PI * 2); ctx.fill();
+  // Bow wave
+  ctx.strokeStyle = 'rgba(235, 248, 255, .6)';
+  ctx.lineWidth = L * .05;
+  ctx.beginPath(); ctx.arc(L * .5, 0, w * .75, -1.1, 1.1); ctx.stroke();
+  // Hull
   ctx.beginPath();
-  ctx.moveTo(-L * .45, -w * .35); ctx.lineTo(-L * 1.2, -w * 1.1);
-  ctx.moveTo(-L * .45, w * .35); ctx.lineTo(-L * 1.2, w * 1.1);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(L * .55, 0);
-  ctx.quadraticCurveTo(L * .2, -w * .65, -L * .45, -w * .5);
-  ctx.lineTo(-L * .45, w * .5);
-  ctx.quadraticCurveTo(L * .2, w * .65, L * .55, 0);
+  ctx.moveTo(L * .68, 0);
+  ctx.bezierCurveTo(L * .45, -w * .8, -L * .1, -w * .62, -L * .48, -w * .5);
+  ctx.lineTo(-L * .52, 0);
+  ctx.lineTo(-L * .48, w * .5);
+  ctx.bezierCurveTo(-L * .1, w * .62, L * .45, w * .8, L * .68, 0);
   ctx.closePath();
-  ctx.fillStyle = owner < 0 ? '#8a5a35' : '#56636b';
-  ctx.fill();
-  ctx.lineWidth = L * .08;
-  ctx.strokeStyle = 'rgba(8, 22, 24, .85)';
-  ctx.stroke();
   if (owner < 0) {
+    ctx.fillStyle = '#8a5a35';
+    ctx.fill();
+    ctx.lineWidth = L * .07; ctx.strokeStyle = 'rgba(8, 22, 24, .85)'; ctx.stroke();
     ctx.fillStyle = '#e9d9b0';  // the woven roof of a country boat
     ctx.fillRect(-L * .25, -w * .32, L * .4, w * .64);
-  } else {
-    ctx.fillStyle = colors[owner];
-    ctx.fillRect(-L * .3, -w * .32, L * .42, w * .64);
-    ctx.fillStyle = '#dfe7ea';
-    ctx.fillRect(L * .12, -L * .04, L * .32, L * .08);  // deck gun
+    ctx.restore();
+    return;
   }
+  const g = ctx.createLinearGradient(0, -w, 0, w);
+  g.addColorStop(0, '#8d9aa2'); g.addColorStop(.5, '#6b7880'); g.addColorStop(1, '#4b565d');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = L * .06;
+  ctx.strokeStyle = 'rgba(8, 22, 24, .9)';
+  ctx.stroke();
+  // Deck stripe in the owner's colour
+  ctx.fillStyle = colors[owner];
+  ctx.beginPath();
+  ctx.moveTo(L * .5, 0); ctx.lineTo(-L * .42, -w * .18); ctx.lineTo(-L * .42, w * .18); ctx.closePath();
+  ctx.globalAlpha = .55; ctx.fill(); ctx.globalAlpha = 1;
+  // Bridge and funnel
+  ctx.fillStyle = '#d9e1e4';
+  ctx.strokeStyle = 'rgba(8, 22, 24, .8)';
+  ctx.lineWidth = L * .04;
+  ctx.fillRect(-L * .18, -w * .3, L * .26, w * .6); ctx.strokeRect(-L * .18, -w * .3, L * .26, w * .6);
+  ctx.fillStyle = colors[owner];
+  ctx.beginPath(); ctx.arc(-L * .28, 0, w * .2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Gun turrets fore and aft
+  ctx.fillStyle = '#39444a';
+  for (const [tx, dir] of [[L * .3, 1], [-L * .4, -1]]) {
+    ctx.beginPath(); ctx.arc(tx, 0, w * .2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#26302f'; ctx.lineWidth = L * .05;
+    ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx + dir * L * .2, 0); ctx.stroke();
+    ctx.strokeStyle = 'rgba(8, 22, 24, .8)'; ctx.lineWidth = L * .04;
+  }
+  // Ensign at the stern
+  ctx.fillStyle = colors[owner];
+  ctx.fillRect(-L * .56, -w * .55, L * .1, w * .3);
   ctx.restore();
 }
 
-const PLANE = [[.6, 0], [.15, -.08], [-.05, -.55], [-.2, -.55], [-.15, -.08], [-.42, -.07], [-.55, -.3], [-.63, -.3], [-.6, 0]];
+// Top-down jet: swept wings, tail fins, cockpit and engine glow.
+const JET_WING = [[.18, -.08], [-.12, -.62], [-.26, -.62], [-.16, -.1]];
+const JET_TAIL = [[-.36, -.06], [-.56, -.28], [-.64, -.28], [-.56, -.05]];
 function drawPlane(x, y, ang, color, L, shadow = true) {
   ctx.save();
   ctx.translate(x, y);
   if (shadow) {
-    ctx.fillStyle = 'rgba(0, 0, 0, .28)';
-    ctx.beginPath();
-    ctx.ellipse(L * .5, L * .9, L * .45, L * .2, ang, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.save();
+    ctx.translate(L * .25, L * .45);
+    ctx.rotate(ang);
+    ctx.globalAlpha = .25;
+    jetShape(L, '#000', null);
+    ctx.restore();
   }
   ctx.rotate(ang);
+  // Contrails from the wingtips
+  ctx.strokeStyle = 'rgba(255, 255, 255, .28)';
+  ctx.lineWidth = L * .05;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  PLANE.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a * L, b * L));
-  for (let i = PLANE.length - 2; i > 0; i--) ctx.lineTo(PLANE[i][0] * L, -PLANE[i][1] * L);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.lineWidth = L * .07;
-  ctx.strokeStyle = 'rgba(8, 22, 24, .9)';
+  ctx.moveTo(-L * .25, -L * .6); ctx.lineTo(-L * 1.3, -L * .6);
+  ctx.moveTo(-L * .25, L * .6); ctx.lineTo(-L * 1.3, L * .6);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255, 255, 255, .75)';
-  ctx.fillRect(L * .18, -L * .03, L * .22, L * .06);  // canopy
+  // Engine glow
+  const gl = ctx.createRadialGradient(-L * .66, 0, 0, -L * .66, 0, L * .22);
+  gl.addColorStop(0, 'rgba(255, 220, 140, .95)'); gl.addColorStop(1, 'rgba(255, 140, 60, 0)');
+  ctx.fillStyle = gl;
+  ctx.beginPath(); ctx.arc(-L * .66, 0, L * .22, 0, Math.PI * 2); ctx.fill();
+  jetShape(L, color, 'rgba(8, 22, 24, .9)');
   ctx.restore();
+}
+function jetShape(L, color, stroke) {
+  const half = (pts, sgn) => pts.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](a * L, b * sgn * L));
+  ctx.lineWidth = L * .06;
+  ctx.lineJoin = 'round';
+  // Grey wings with the owner's colour on the wingtips and tail fins, so planes stand out over any land
+  for (const [pts, fill] of [[JET_WING, stroke ? '#d4dde1' : color], [JET_TAIL, color]]) for (const sgn of [1, -1]) {
+    ctx.fillStyle = fill;
+    ctx.beginPath(); half(pts, sgn); ctx.closePath(); ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+  if (stroke) for (const sgn of [1, -1]) {
+    ctx.fillStyle = color;
+    ctx.beginPath(); half([[-.06, -.45], [-.12, -.62], [-.26, -.62], [-.23, -.45]], sgn); ctx.closePath(); ctx.fill();
+  }
+  // Fuselage
+  ctx.beginPath();
+  ctx.moveTo(L * .72, 0);
+  ctx.quadraticCurveTo(L * .45, -L * .11, L * .1, -L * .1);
+  ctx.lineTo(-L * .62, -L * .07);
+  ctx.lineTo(-L * .62, L * .07);
+  ctx.lineTo(L * .1, L * .1);
+  ctx.quadraticCurveTo(L * .45, L * .11, L * .72, 0);
+  ctx.closePath();
+  ctx.fillStyle = stroke ? '#c9d2d6' : color;
+  ctx.fill();
+  if (!stroke) return;
+  ctx.strokeStyle = stroke; ctx.stroke();
+  // Cockpit glass
+  ctx.fillStyle = 'rgba(120, 200, 255, .9)';
+  ctx.beginPath(); ctx.ellipse(L * .36, 0, L * .13, L * .045, 0, 0, Math.PI * 2); ctx.fill();
+  // Roundel in the owner's colour
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(-L * .2, 0, L * .05, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawSoldier(x, y, color, sz, step) {
@@ -2877,7 +2962,17 @@ function drawUnits(now, px) {
     if (!u || !(u.fighter > 0 || u.bomber > 0)) continue;
     const [cx, cy] = center(zinfo[d].center);
     const a = now / 1500 + d * 1.7, R = 24 * px * k;
-    drawPlane(cx + Math.cos(a) * R, cy + Math.sin(a) * R, a + Math.PI / 2, colors[o], 10 * px * k);
+    drawPlane(cx + Math.cos(a) * R, cy + Math.sin(a) * R, a + Math.PI / 2, colors[o], 15 * px * k);
+  }
+  // Tanks parked beside army bases, slowly turning their turrets
+  for (const [d, b] of zbuild.entries()) {
+    const o = b.barracks;
+    if (o === undefined || !zinfo[d].center) continue;
+    const u = o === 0 ? mil.units : factions[o].units;
+    if (!u || !(u.tank > 0)) continue;
+    const [cx, cy] = center(zinfo[d].center);
+    const n = Math.min(3, u.tank);
+    for (let i = 0; i < n; i++) drawTank(cx + (i - (n - 1) / 2) * 13 * px * k, cy + 30 * px * k, -Math.PI / 2 + Math.sin(now / 1800 + i + d) * .25, colors[o], 10 * px * k);
   }
   ctx.textAlign = 'center';
   for (const a of attacks) {
@@ -3277,17 +3372,27 @@ function frame(now) {
     if (!keys.length || !zinfo[z].center) continue;
     const [cx, cy] = center(zinfo[z].center);
     keys.forEach((key, i) => {
-      const bx = cx + (i - (keys.length - 1) / 2) * 15 * px, by = cy + 12 * px;
+      const r = 8.5 * px, bx = cx + (i - (keys.length - 1) / 2) * 19 * px, by = cy + 13 * px;
       ctx.beginPath();
-      ctx.arc(bx, by, 7 * px, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(8, 22, 24, .88)';
+      ctx.roundRect(bx - r, by - r, r * 2, r * 2, 4 * px);
+      ctx.fillStyle = 'rgba(8, 22, 24, .9)';
       ctx.fill();
-      ctx.lineWidth = 1.5 * px;
+      ctx.lineWidth = 1.6 * px;
       ctx.strokeStyle = colors[b[key]];
       ctx.stroke();
-      ctx.fillStyle = key === 'city' ? '#ffe58a' : '#f4f0da';
-      ctx.font = `700 ${9 * px}px system-ui, "Hind Siliguri", sans-serif`;
-      ctx.fillText(BUILDINGS[key].glyph, bx, by + .5 * px);
+      if (BICON[key]) {
+        ctx.save();
+        const sc = r * 1.5 / 512;
+        ctx.translate(bx - r * .75, by - r * .75);
+        ctx.scale(sc, sc);
+        ctx.fillStyle = key === 'port' ? '#bfe0ff' : key === 'airport' ? '#ffd9a0' : key === 'silo' ? '#ffb0a6' : '#f4f0da';
+        ctx.fill(giPath(BICON[key]));
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#ffe58a';
+        ctx.font = `700 ${10 * px}px system-ui, "Hind Siliguri", sans-serif`;
+        ctx.fillText(BUILDINGS[key].glyph, bx, by + .5 * px);
+      }
     });
   }
   ctx.textAlign = 'start';
@@ -3596,6 +3701,7 @@ function updatePanel() {
       <span class="bar"><i style="width:${held / max * 100}%;background:${colors[owner]}"></i></span><b>${fmt(held)}</b>
       <small class="forcesline">${owner && owned[owner] ? personaTag(owner) : ''}${forceLine(owner)}${dipButton(owner)}</small></div>`).join('');
 
+  $('auto').closest('.autotoggle').hidden = difficulty === 'hard';   // Easy: on by default · Normal: optional · Hard: not available
   $('auto').checked = autoConquer;
   $('autoinfo').textContent = !autoConquer ? L('Off — you choose every target', 'বন্ধ — প্রতিটি লক্ষ্য আপনি বাছবেন')
     : L(`On — ${attacks.filter(a => a.attacker === 0 && a.auto).length} automatic fronts (max ${MAX_FRONTS} in all) · keeps ¼ of your troops home`, `চালু — ${attacks.filter(a => a.attacker === 0 && a.auto).length}টি স্বয়ংক্রিয় ফ্রন্ট · ¼ সৈন্য ঘরে থাকে`);
@@ -3660,7 +3766,7 @@ function forceLine(o) {
   const u = o === 0 ? mil.units : factions[o].units;
   if (!u) return '';
   const parts = Object.entries(FORCE_ICONS).filter(([k]) => u[k] > 0).map(([k, ic]) => `<span title="${UNITS[k].name}">${ic}${N(u[k])}</span>`);
-  const bases = ['barracks', 'airport', 'port', 'silo'].filter(k => hasBuilding(o, k)).map(k => BUILDINGS[k].glyph).join('');
+  const bases = ['barracks', 'airport', 'port', 'silo'].filter(k => hasBuilding(o, k)).map(k => bIcon(k)).join('');
   const w = wonders.reduce((a, b, k) => a + (b && controller(k) === o ? 1 : 0), 0);
   return (w ? `<span class="wmark" title="${L('Wonders', 'বিস্ময়')}">🏛${N(w)}</span>` : '') + (bases ? `<span class="bases" title="${L('Bases', 'ঘাঁটি')}">${bases}</span>` : '') + parts.join('');
 }
@@ -3733,7 +3839,7 @@ function updateConquer() {
 
 function renderBuildButtons() {
   $('builds').innerHTML = Object.entries(BUILDINGS).map(([key, B]) => `
-    <button class="bld" data-build="${key}"><span class="g">${B.glyph}</span><b>${B.name}</b><small id="bs-${key}">${L(B.cost + ' gold', B.cost + ' সোনা')}</small></button>`).join('');
+    <button class="bld" data-build="${key}"><span class="g">${bIcon(key, 'gi bicon')}</span><b>${B.name}</b><small id="bs-${key}">${L(B.cost + ' gold', B.cost + ' সোনা')}</small></button>`).join('');
 }
 function buildDistrictUI() {
   renderBuildButtons();
@@ -3836,7 +3942,7 @@ function renderDistricts() {
   $('dlist').innerHTML = rows.map(({di, k, s}) => {
     let lead = -1, best = 0;
     for (let o = 0; o < names.length; o++) { const n = distOwn[k * names.length + o]; if (n > best) { best = n; lead = o; } }
-    const icons = di.zones.flatMap(z => Object.entries(zbuild[z])).map(([key, o]) => `<span style="color:${colors[o]}">${BUILDINGS[key].glyph}</span>`).join('');
+    const icons = di.zones.flatMap(z => Object.entries(zbuild[z])).map(([key, o]) => `<span style="color:${colors[o]}">${bIcon(key)}</span>`).join('');
     return `<div class="drow${k === selDistrict ? ' on' : ''}${secured(k, 0) ? ' sec' : ''}" data-k="${k}">
       <i class="dot" style="background:${lead >= 0 ? colors[lead] : '#aebf93'}"></i>
       <span class="dn">${esc(di.name)} <span class="dr">${di.res.map(r => RESOURCES[r].icon).join('')}${wonders[k] ? `<b class="wmark" title="${esc(wonderName(k))}" style="color:${controller(k) >= 0 ? colors[controller(k)] : '#ffe58a'}">🏛</b>` : ''}</span></span><span class="di">${icons}</span>
@@ -4038,7 +4144,7 @@ $('fronts').addEventListener('pointerdown', e => {
 });
 $('power').oninput = updatePanel;
 $('auto').onchange = () => {
-  autoConquer = $('auto').checked;
+  autoConquer = difficulty !== 'hard' && $('auto').checked;
   $('status').textContent = autoConquer ? L('Auto-conquer on: spare troops will take neighbouring upazilas.', 'স্বয়ংক্রিয় দখল চালু: বাড়তি সৈন্য আশপাশের উপজেলা দখল করবে।') : L('Auto-conquer off.', 'স্বয়ংক্রিয় দখল বন্ধ।');
   updatePanel();
 };

@@ -578,3 +578,12 @@ canvas.aiming { cursor: crosshair; }
 .coachbtns button { min-height: 30px; padding: 4px 12px; font-size: 12px; }
 .ptag { margin-right: 6px; padding: 0 6px; border-radius: 8px; background: rgba(255,255,255,.06); color: var(--muted); cursor: help; white-space: nowrap; }
 .conqdist.zbuy { margin-top: 6px; }
+
+/* Base icons in the build buttons and lists */
+.gi.bicon { width: 17px; height: 17px; fill: currentColor; stroke: none; }
+.bld .g { display: grid; place-items: center; height: 17px; }
+.bld[data-build="airport"] .g { color: #ffc677; }
+.bld[data-build="port"] .g { color: #9cc8ff; }
+.bld[data-build="silo"] .g { color: #ff8f84; }
+.di .gi.mini, .bases .gi.mini { width: 11px; height: 11px; fill: currentColor; vertical-align: -1px; }
+.autotoggle[hidden] { display: none; }
