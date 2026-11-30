@@ -77,7 +77,8 @@ const BUILDINGS = {
 const TECHS = {
   irrigation:  {en: 'Irrigation', bn: 'সেচব্যবস্থা', cost: 120, days: 3, eff: ['+15% troop growth', '+১৫% সৈন্য বৃদ্ধি']},
   jute:        {en: 'Jute trade', bn: 'পাট বাণিজ্য', cost: 150, days: 4, eff: ['+25% gold income', '+২৫% সোনার আয়']},
-  embank:      {en: 'Embankments', bn: 'বাঁধ', cost: 150, days: 4, eff: ['Your villages cost 15% more to capture', 'আপনার গ্রাম দখলে ১৫% বেশি সৈন্য লাগে']},
+  embank:      {en: 'Embankments', bn: 'বাঁধ', cost: 150, days: 4, eff: ['Villages cost 15% more to capture; floods can’t wash them away', 'গ্রাম দখলে ১৫% বেশি সৈন্য লাগে; বন্যায় গ্রাম ভেসে যায় না']},
+  shelters:    {en: 'Cyclone shelters', bn: 'ঘূর্ণিঝড় আশ্রয়কেন্দ্র', cost: 200, days: 4, need: 'embank', eff: ['Cyclones can’t empty your villages or wreck your buildings', 'ঘূর্ণিঝড়ে আপনার গ্রাম জনশূন্য হয় না, স্থাপনাও ভাঙে না']},
   conscript:   {en: 'Conscription', bn: 'সৈন্য ভর্তি', cost: 220, days: 5, need: 'irrigation', eff: ['+20% troop cap', '+২০% সৈন্যসীমা']},
   drill:       {en: 'Drill & discipline', bn: 'কুচকাওয়াজ ও শৃঙ্খলা', cost: 220, days: 5, need: 'irrigation', eff: ['Your attacks cost 10% fewer troops', 'আপনার আক্রমণে ১০% কম সৈন্য লাগে']},
   engineering: {en: 'Engineering', bn: 'প্রকৌশল', cost: 250, days: 5, need: 'embank', eff: ['Buildings cost 25% less', 'স্থাপনার খরচ ২৫% কম']},
@@ -1962,11 +1963,24 @@ function landfall(w) {
   const r2 = w.r * w.r;
   const hitBy = names.map(() => 0);
   const districts = new Set();
+  const hit = [];
   for (const v of villages) {
     if ((v.x - w.x) ** 2 + (v.y - w.y) ** 2 > r2) continue;
     if (w.type === 'flood' && !v.waterside && Math.random() < .5) continue;
     districts.add(v.zone);
-    if (v.owner >= 0) { hitBy[v.owner]++; v.shaken = ticks + 24; }
+    if (v.owner >= 0) { hitBy[v.owner]++; v.shaken = ticks + 24; hit.push(v); }
+  }
+  // Villages with no shelter are abandoned and become unclaimed land. A Defense in the upazila protects them,
+  // and so does research: Embankments against floods, Cyclone shelters against cyclones.
+  const guard = w.type === 'cyclone' ? 'shelters' : 'embank';
+  const lost = names.map(() => 0), floor = owned.map(n => Math.max(5, Math.ceil(n * .6)));
+  for (const v of hit) {
+    const o = v.owner;
+    if (o < 0 || zbuild[v.zone].defense === o || tech(o, guard) || owned[o] <= floor[o]) continue;
+    if (Math.random() > (w.type === 'cyclone' ? .35 : .25)) continue;
+    take(v, -1, true);
+    v.shaken = 0;
+    lost[o]++;
   }
   hitBy.forEach((n, o) => {
     if (!n) return;
@@ -1979,16 +1993,16 @@ function landfall(w) {
       const b = zbuild[z];
       if (b.defense !== undefined) continue; // shelters and embankments protect the upazila
       for (const key of Object.keys(b)) {
-        if (Math.random() < .4) { if (b[key] === 0) wrecked.push(L(BUILDINGS[key].name + ' in ' + zinfo[z].name, zinfo[z].name + '-এর ' + BUILDINGS[key].name)); delete b[key]; }
+        if (!tech(b[key], 'shelters') && Math.random() < .4) { if (b[key] === 0) wrecked.push(L(BUILDINGS[key].name + ' in ' + zinfo[z].name, zinfo[z].name + '-এর ' + BUILDINGS[key].name)); delete b[key]; }
       }
     }
   }
   dirty = true;
   effects.push({k: 'storm', x: (w.x + .5) * cellSize, y: (w.y + .5) * cellSize, r: w.r * cellSize, t: performance.now(), d: 2600, flood: w.type === 'flood'});
-  const yours = hitBy[0];
+  const yours = hitBy[0], gone = lost[0], goneAll = lost.reduce((a, n) => a + n, 0);
   const name = stormName(w);
-  log(L(`${name} hit ${dinfo[w.k].name}` + (yours ? `: ${fmt(yours)} of your villages battered` : '') + (wrecked.length ? `; destroyed your ${wrecked.join(', ')}` : '') + '.',
-    `${name} ${dinfo[w.k].name}-এ আঘাত হেনেছে` + (yours ? `: আপনার ${fmt(yours)}টি গ্রাম ক্ষতিগ্রস্ত` : '') + (wrecked.length ? `; ধ্বংস: ${wrecked.join(', ')}` : '') + '।'), -1, true, yours > 0);
+  log(L(`${name} hit ${dinfo[w.k].name}` + (yours ? `: ${fmt(yours)} of your villages battered` : '') + (gone ? `, ${fmt(gone)} abandoned and now unclaimed` : '') + (wrecked.length ? `; destroyed your ${wrecked.join(', ')}` : '') + (goneAll - gone > 0 ? `. Rivals lost ${fmt(goneAll - gone)} villages to it` : '') + '.',
+    `${name} ${dinfo[w.k].name}-এ আঘাত হেনেছে` + (yours ? `: আপনার ${fmt(yours)}টি গ্রাম ক্ষতিগ্রস্ত` : '') + (gone ? `, ${fmt(gone)}টি জনশূন্য হয়ে এখন কারো নয়` : '') + (wrecked.length ? `; ধ্বংস: ${wrecked.join(', ')}` : '') + (goneAll - gone > 0 ? `। প্রতিপক্ষরা হারিয়েছে ${fmt(goneAll - gone)}টি গ্রাম` : '') + '।'), -1, true, yours > 0);
   banner(L(name + ' makes landfall', name + ' আঘাত হেনেছে'), w.type === 'cyclone' ? '#9cc8ff' : '#6fb7d8');
   if (yours) { sound('lost'); if (w.type === 'cyclone') stats.storms = (stats.storms || 0) + 1; }
 }
@@ -2307,8 +2321,8 @@ const TIPS = [
     ['প্রতিপক্ষকে চিনুন', 'র‍্যাংক ট্যাবে প্রত্যেক প্রতিপক্ষের স্বভাব দেখা যায়। বণিক সহজে শান্তি ও বাণিজ্য করে; যুদ্ধবাজ কদাচিৎ। শান্তিতে থাকা প্রতিপক্ষের জমি কেনা যায়।']],
   ['monsoon', () => monsoon(), ['Monsoon', 'Rivers flood: attacks on river and coast villages cost 25% more until the rains end. Winter is the best season to attack.'],
     ['বর্ষা', 'নদীতে বন্যা: বর্ষা শেষ না হওয়া পর্যন্ত নদী ও উপকূলের গ্রামে আক্রমণে ২৫% বেশি সৈন্য লাগে। আক্রমণের সেরা সময় শীত।']],
-  ['storm', () => !!world.weather, ['Storm warning', 'A Defense building shelters an upazila’s buildings from cyclones.'],
-    ['ঝড়ের সতর্কতা', 'প্রতিরক্ষা স্থাপনা ঘূর্ণিঝড় থেকে উপজেলার স্থাপনা রক্ষা করে।']],
+  ['storm', () => !!world.weather, ['Storm warning', 'Villages hit by a storm can be abandoned and turn unclaimed. A Defense in the upazila protects them; so does research: Embankments (floods) and Cyclone shelters (cyclones).'],
+    ['ঝড়ের সতর্কতা', 'ঝড়ে আক্রান্ত গ্রাম জনশূন্য হয়ে কারো দখলে না-ও থাকতে পারে। উপজেলায় প্রতিরক্ষা থাকলে রক্ষা পায়; গবেষণাও রক্ষা করে: বাঁধ (বন্যা) ও ঘূর্ণিঝড় আশ্রয়কেন্দ্র (ঘূর্ণিঝড়)।']],
 ];
 let tipNow = null;
 function tipTick() {
