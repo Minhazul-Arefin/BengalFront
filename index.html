@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
   <header class="masthead">
@@ -136,6 +136,7 @@
         <button data-t="orders" role="tab" data-bn="আদেশ<i id=&quot;badge-orders&quot;></i>">Orders<i id="badge-orders"></i></button>
         <button data-t="forces" role="tab" data-bn="বাহিনী<i id=&quot;badge-forces&quot;></i>">Forces<i id="badge-forces"></i></button>
         <button data-t="districts" role="tab" data-bn="জেলা">Districts</button>
+        <button data-t="lab" role="tab" data-bn="গবেষণা<i id=&quot;badge-lab&quot;></i>">Research<i id="badge-lab"></i></button>
         <button data-t="ranks" role="tab" data-bn="র‍্যাংক">Ranks</button>
         <button data-t="log" role="tab" data-bn="খবর<i id=&quot;badge-log&quot;></i>">Log<i id="badge-log"></i></button>
       </nav>
@@ -231,6 +232,12 @@
         <div class="queue" id="queue"></div>
       </section>
 
+      <section class="panel lab" data-tab="lab">
+        <div class="section-title"><h2 data-bn="গবেষণা">Research</h2><span id="labsum"></span></div>
+        <p class="dnote" data-bn="সোনা দিয়ে গবেষণা শুরু করুন; কয়েক দিন পর স্থায়ী সুবিধা পাবেন। একবারে একটি প্রকল্প চলে। প্রতিপক্ষরাও গবেষণা করে।">Spend gold on a project; after a few days you get a permanent bonus. One project at a time. Rivals research too.</p>
+        <div id="techs" class="techs"></div>
+      </section>
+
       <section class="panel standings" data-tab="ranks">
         <div class="section-title"><h2 data-bn="র‍্যাংকিং">Leaderboard</h2><span data-bn="গ্রাম">Villages</span></div>
         <canvas id="spark" aria-label="Territory held over time"></canvas>
@@ -244,7 +251,7 @@
       </section>
     </aside>
   </main>
-  <script src="geo.js?v=21"></script>
-  <script src="game.js?v=21"></script>
+  <script src="geo.js?v=22"></script>
+  <script src="game.js?v=22"></script>
 </body>
 </html>

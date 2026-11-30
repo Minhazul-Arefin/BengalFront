@@ -72,6 +72,28 @@ const BUILDINGS = {
   defense:  {name: 'Defense', cost: 80, glyph: '◆', desc: '+25 troops per village to attack here; +25% missile intercept; houses anti-missiles'},
   silo:     {name: 'Missile base', cost: 200, glyph: '▲', desc: 'Builds and stores missiles'},
 };
+// Research: pay gold, wait some game days, get a permanent bonus. One project at a time.
+const TECHS = {
+  irrigation:  {en: 'Irrigation', bn: 'সেচব্যবস্থা', cost: 120, days: 3, eff: ['+15% troop growth', '+১৫% সৈন্য বৃদ্ধি']},
+  jute:        {en: 'Jute trade', bn: 'পাট বাণিজ্য', cost: 150, days: 4, eff: ['+25% gold income', '+২৫% সোনার আয়']},
+  embank:      {en: 'Embankments', bn: 'বাঁধ', cost: 150, days: 4, eff: ['Your villages cost 15% more to capture', 'আপনার গ্রাম দখলে ১৫% বেশি সৈন্য লাগে']},
+  conscript:   {en: 'Conscription', bn: 'সৈন্য ভর্তি', cost: 220, days: 5, need: 'irrigation', eff: ['+20% troop cap', '+২০% সৈন্যসীমা']},
+  drill:       {en: 'Drill & discipline', bn: 'কুচকাওয়াজ ও শৃঙ্খলা', cost: 220, days: 5, need: 'irrigation', eff: ['Your attacks cost 10% fewer troops', 'আপনার আক্রমণে ১০% কম সৈন্য লাগে']},
+  engineering: {en: 'Engineering', bn: 'প্রকৌশল', cost: 250, days: 5, need: 'embank', eff: ['Buildings cost 25% less', 'স্থাপনার খরচ ২৫% কম']},
+  banking:     {en: 'Banking', bn: 'ব্যাংকিং', cost: 350, days: 6, need: 'jute', eff: ['Another +25% gold income', 'আরও +২৫% সোনার আয়']},
+  pilots:      {en: 'River pilots', bn: 'নদী পাইলট', cost: 280, days: 6, need: 'jute', eff: ['Naval landings reload faster and cost 10% less', 'নৌ-অবতরণ দ্রুত প্রস্তুত ও ১০% কম খরচ']},
+  academy:     {en: 'Military academy', bn: 'সামরিক একাডেমি', cost: 300, days: 6, need: 'drill', eff: ['Units train 30% faster', 'ইউনিট ৩০% দ্রুত প্রশিক্ষিত হয়']},
+  radar:       {en: 'Radar', bn: 'রাডার', cost: 380, days: 7, need: 'academy', eff: ['Airstrikes reload 25% faster; +15% intercept', 'বিমান হামলা ২৫% দ্রুত; +১৫% প্রতিহত']},
+  guidance:    {en: 'Missile guidance', bn: 'ক্ষেপণাস্ত্র নির্দেশনা', cost: 450, days: 8, need: 'radar', eff: ['Missiles hit a wider area', 'ক্ষেপণাস্ত্র আরও বড় এলাকায় আঘাত হানে']},
+  fortress:    {en: 'Fortress doctrine', bn: 'দুর্গ নীতি', cost: 450, days: 8, need: 'engineering', eff: ['Your villages cost another 15% more to capture', 'আপনার গ্রাম দখলে আরও ১৫% বেশি সৈন্য লাগে']},
+};
+const tech = (o, k) => !!factions?.[o]?.tech?.[k];
+const techName = k => L(TECHS[k].en, TECHS[k].bn);
+const techCost = k => TECHS[k].cost;
+// Building price after Engineering.
+const bcost = key => Math.round(BUILDINGS[key].cost * (tech(0, 'engineering') ? .75 : 1));
+const missileRadius = () => MISSILE_RADIUS + (tech(0, 'guidance') ? 3 : 0);
+
 // What each district is known for. Whoever holds more than half of a district gets its bonus.
 const RESOURCES = {
   garments: {icon: '🏭', name: 'Garment industry', gold: 4},
@@ -838,7 +860,7 @@ function reset() {
   for (const v of villages) { v.owner = -1; v.shaken = 0; }
   difficulty = DIFFS[store.diff] ? store.diff : 'normal';
   const d = DIFFS[difficulty];
-  factions = names.map((_, i) => ({troops: i ? d.aiStart || 180 : d.start, gold: 100, cooldown: 0, units: {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}, navalCd: 0, airCd: 0}));
+  factions = names.map((_, i) => ({troops: i ? d.aiStart || 180 : d.start, gold: 100, cooldown: 0, units: {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}, navalCd: 0, airCd: 0, tech: {}, lab: null}));
   owned = names.map(() => 0);
   zbuild = zinfo.map(() => ({}));
   wonders = dinfo.map(() => 0);
@@ -926,7 +948,7 @@ const unitCap = key => NEEDS[key] ? countBuilding(0, NEEDS[key]) * PER_BASE[key]
 // Extra bases of the same type speed up training for that unit.
 const trainTime = key => {
   const n = NEEDS[key] ? countBuilding(0, NEEDS[key]) : 1;
-  return Math.max(2, Math.ceil(UNITS[key].time / (1 + .5 * Math.max(0, n - 1))));
+  return Math.max(2, Math.ceil(UNITS[key].time / (1 + .5 * Math.max(0, n - 1)) * (tech(0, 'academy') ? .7 : 1)));
 };
 function trainBlock(key) {
   const u = UNITS[key];
@@ -981,7 +1003,7 @@ function controller(k) {
 }
 
 function standings() {
-  const counts = names.map((_, o) => ({villages: owned[o], cities: 0, defenses: 0, districts: 0, resGold: 0, resGrowth: 0}));
+  const counts = names.map((_, o) => ({o, villages: owned[o], cities: 0, defenses: 0, districts: 0, resGold: 0, resGrowth: 0}));
   for (const [k, di] of dinfo.entries()) {
     if (!di.res.length) continue;
     const o = controller(k);
@@ -1006,15 +1028,15 @@ function standings() {
 
 // First 10 cities give +10% each, the next 40 give +3% each.
 const cityBoost = c => 1 + .1 * Math.min(10, c.cities) + .03 * clamp(c.cities - 10, 0, 40);
-const troopCap = c => (180 + c.villages * 8) * cityBoost(c);
-const regen = c => (2 + c.villages / 7) * (cityBoost(c) + (c.resGrowth || 0));
-const income = c => 1 + Math.floor(Math.sqrt(c.villages) / 2) + (c.resGold || 0);
+const troopCap = c => (180 + c.villages * 8) * cityBoost(c) * (tech(c.o, 'conscript') ? 1.2 : 1);
+const regen = c => (2 + c.villages / 7) * (cityBoost(c) + (c.resGrowth || 0)) * (tech(c.o, 'irrigation') ? 1.15 : 1);
+const income = c => (1 + Math.floor(Math.sqrt(c.villages) / 2) + (c.resGold || 0)) * (1 + (tech(c.o, 'jute') ? .25 : 0) + (tech(c.o, 'banking') ? .25 : 0));
 
 const tankDiscount = () => Math.min(.4, mil.units.tank * .08);
-const landingMult = () => Math.max(1, 1.3 - .06 * mil.units.gunboat);
+const landingMult = () => Math.max(1, 1.3 - .06 * mil.units.gunboat) * (tech(0, 'pilots') ? .9 : 1);
 const interceptChance = () => Math.min(.75, mil.units.launcher * .25);
-const repelChance = () => Math.min(.6, mil.units.fighter * .12);
-const airReload = () => Math.max(6, Math.round((36 - 6 * mil.units.bomber) * (1 - .2 * Math.min(3, countBuilding(0, 'airport')))));
+const repelChance = () => Math.min(.75, mil.units.fighter * .12 + (tech(0, 'radar') ? .15 : 0));
+const airReload = () => Math.max(5, Math.round((36 - 6 * mil.units.bomber) * (1 - .2 * Math.min(3, countBuilding(0, 'airport'))) * (tech(0, 'radar') ? .75 : 1)));
 
 // Troops `attacker` spends to take one village.
 function captureCost(v, attacker = 0, mode = 'land') {
@@ -1030,6 +1052,9 @@ function captureCost(v, attacker = 0, mode = 'land') {
     if (v.owner === 0 && attacker > 0 && v.waterside) cost += Math.min(5, mil.units.frigate) * 8;
     else if (v.owner > 0 && attacker !== v.owner && v.waterside) cost += Math.min(5, factions[v.owner].units?.frigate || 0) * 8;
   }
+  if (v.owner >= 0) cost *= 1 + (tech(v.owner, 'embank') ? .15 : 0) + (tech(v.owner, 'fortress') ? .15 : 0);
+  if (attacker >= 0 && tech(attacker, 'drill')) cost *= .9;
+  cost = Math.ceil(cost);
   if (v.shaken > ticks) cost = Math.ceil(cost / 2);
   if (attacker === 0) cost = Math.ceil(cost * (mode === 'naval' ? landingMult() : 1 - tankDiscount()) * (DIFFS[difficulty].cheap || 1));
   else if (attacker > 0) cost = Math.ceil(cost * (mode === 'naval' ? 1.3 : 1 - Math.min(.4, (factions[attacker].units?.tank || 0) * .08)));
@@ -1255,12 +1280,14 @@ function step() {
       if (faction.troops < cap) faction.troops = Math.min(cap, faction.troops + gain);
       faction.gold += income(c);
       if (!o || faction.cooldown-- > 0) return;
+      aiResearch(o, d);
       aiTurn(o, d);
       faction.cooldown = d.cd[0] + Math.floor(Math.random() * d.cd[1]);
     });
     if (autoConquer && ticks % 4 === 0) autoTick();
     for (const a of [...attacks]) advance(a);
     trainTick();
+    researchTick();
     weatherTick();
     checkEliminations();
     if (ticks % 5 === 0) recordHistory();
@@ -1406,19 +1433,19 @@ function canBuild(z, key) {
   if (zbuild[z][key] !== undefined) return 'built';
   if (B.water && !zinfo[z].waterside) return 'water';
   if (builtInDistrict(zinfo[z].district, key, 0) >= perDistrictMax(key)) return 'limit';
-  if (factions[0].gold < B.cost) return 'gold';
+  if (factions[0].gold < bcost(key)) return 'gold';
   return '';
 }
 const buildText = (code, k, key) => ({
   built: L('Already built', 'আগেই নির্মিত'), water: L('Needs a river or coast', 'নদী বা উপকূল দরকার'),
   limit: L(`Max ${perDistrictMax(key)} per district`, `জেলায় সর্বোচ্চ ${perDistrictMax(key)}টি`),
-  gold: L(`Needs ${BUILDINGS[key].cost} gold`, `${BUILDINGS[key].cost} সোনা দরকার`),
+  gold: L(`Needs ${bcost(key)} gold`, `${bcost(key)} সোনা দরকার`),
 }[code] || '');
 
 function build(key, z = selZone) {
   if (canBuild(z, key)) { sound('deny'); return; }
   const B = BUILDINGS[key];
-  factions[0].gold -= B.cost;
+  factions[0].gold -= bcost(key);
   zbuild[z][key] = 0;
   if (key === 'city') stats.built++;
   dirty = true;
@@ -1459,6 +1486,58 @@ function train(key) {
   q.push({key, left: t, total: t});
   sound('click');
   updatePanel();
+}
+
+function researchBlock(k, o = 0) {
+  const f = factions[o], T = TECHS[k];
+  if (!started || over) return 'start';
+  if (f.tech[k]) return 'done';
+  if (f.lab) return 'busy';
+  if (T.need && !f.tech[T.need]) return 'need';
+  if (f.gold < T.cost) return 'gold';
+  return '';
+}
+function startResearch(k) {
+  const why = researchBlock(k);
+  if (why) {
+    $('status').textContent = why === 'busy' ? L('Your scholars are busy: one project at a time.', 'গবেষকরা ব্যস্ত: একবারে একটি প্রকল্প।')
+      : why === 'need' ? L(`Research ${techName(TECHS[k].need)} first.`, `আগে ${techName(TECHS[k].need)} গবেষণা করুন।`)
+      : why === 'gold' ? L(`Needs ${TECHS[k].cost} gold.`, `${TECHS[k].cost} সোনা দরকার।`) : '';
+    sound('deny');
+    return;
+  }
+  factions[0].gold -= TECHS[k].cost;
+  const t = TECHS[k].days * TICKS_PER_DAY;
+  factions[0].lab = {k, left: t, total: t};
+  $('status').textContent = L(`Researching ${techName(k)}: ready in ${TECHS[k].days} days.`, `${techName(k)} গবেষণা চলছে: ${TECHS[k].days} দিনে শেষ হবে।`);
+  sound('click');
+  updatePanel();
+}
+function researchTick() {
+  for (const [o, f] of factions.entries()) {
+    if (!f.lab || !owned[o]) continue;
+    if (--f.lab.left > 0) continue;
+    const k = f.lab.k;
+    f.tech[k] = 1;
+    f.lab = null;
+    dirty = true;
+    if (o === 0) {
+      banner(L('Research: ' + TECHS[k].en, 'গবেষণা: ' + TECHS[k].bn), '#9cc8ff');
+      log(L(`Research complete: ${TECHS[k].en} (${TECHS[k].eff[0]}).`, `গবেষণা সম্পন্ন: ${TECHS[k].bn} (${TECHS[k].eff[1]})।`), 0, true);
+      sound('build');
+    } else if (Math.random() < .5) log(L(`${names[o]} researched ${TECHS[k].en}.`, `${names[o]} ${TECHS[k].bn} গবেষণা করেছে।`), o);
+  }
+}
+// Rivals pick a random available project when they have gold to spare.
+function aiResearch(o, d) {
+  const f = factions[o];
+  if (f.lab || Math.random() > (d.milP ?? .05) * 2) return;
+  const opts = Object.keys(TECHS).filter(k => !f.tech[k] && (!TECHS[k].need || f.tech[TECHS[k].need]) && f.gold >= TECHS[k].cost + 60);
+  if (!opts.length) return;
+  const k = pick(opts);
+  f.gold -= TECHS[k].cost;
+  const t = TECHS[k].days * TICKS_PER_DAY;
+  f.lab = {k, left: t, total: t};
 }
 
 function trainTick() {
@@ -1506,7 +1585,7 @@ const AIMS = {
     why: () => !mil.units.bomber ? L('Train a Bomber first: build an Air base, then Forces → Air.', 'আগে বোমারু বিমান তৈরি করুন: বিমানঘাঁটি গড়ে বাহিনী → বিমান।') : L('Your bombers are still reloading.', 'বোমারু বিমান এখনো প্রস্তুত হচ্ছে।'),
     prompt: () => L('Airstrike: click an enemy village. The circle shows the area hit. Esc cancels.', 'বিমান হামলা: শত্রুর একটি গ্রামে ক্লিক করুন। বৃত্তটি আঘাতের এলাকা দেখায়। Esc চাপলে বাতিল।'),
     bad: () => L('Pick a village owned by a rival you’re at war with.', 'যুদ্ধরত প্রতিপক্ষের একটি গ্রাম বাছুন।')},
-  missile: {ready: missileReady, can: v => canMissile(v), fire: v => doMissile(v), r: MISSILE_RADIUS, color: '#ff5a4d',
+  missile: {ready: missileReady, can: v => canMissile(v), fire: v => doMissile(v), get r() { return missileRadius(); }, color: '#ff5a4d',
     why: () => !mil.units.missile ? L('Train a Missile first: build a Missile base, then Forces → Missiles.', 'আগে ক্ষেপণাস্ত্র তৈরি করুন: ক্ষেপণাস্ত্র ঘাঁটি গড়ে বাহিনী → ক্ষেপণাস্ত্র।') : L('Your launchers are still reloading.', 'লঞ্চার এখনো প্রস্তুত হচ্ছে।'),
     prompt: () => L('Missile strike: click an enemy village. Every enemy village in the circle turns neutral. Esc cancels.', 'ক্ষেপণাস্ত্র হামলা: শত্রুর একটি গ্রামে ক্লিক করুন। বৃত্তের ভেতরের সব শত্রু গ্রাম নিরপেক্ষ হবে। Esc চাপলে বাতিল।'),
     bad: () => L('Pick a village owned by a rival you’re at war with.', 'যুদ্ধরত প্রতিপক্ষের একটি গ্রাম বাছুন।')},
@@ -1542,7 +1621,7 @@ function doLanding(v = selected) {
   sail(nearestPort(v), v, 0);
   take(v, 0);
   launchAttack(0, prev, troops - cost, [v], true, {x: v.x, y: v.y});
-  mil.navalCd = 8;
+  mil.navalCd = tech(0, 'pilots') ? 5 : 8;
   stats.landings++;
   log(L('Naval landing in ' + v.districtName + '.', v.districtName + '-এ নৌ-অবতরণ।'), 0, true);
   $('status').textContent = L('Beachhead taken in ' + v.districtName + '. The landing force is pushing inland.', v.districtName + '-এ সৈকত দখল। অবতরণ বাহিনী ভেতরে এগোচ্ছে।');
@@ -1584,7 +1663,7 @@ const canMissile = v => active() && !!v && v.owner > 0 && mil.units.missile > 0 
 // Turn every `enemy` village within MISSILE_RADIUS of v neutral. Returns villages hit.
 function missileImpact(v, enemy) {
   let hit = 0;
-  const r2 = MISSILE_RADIUS * MISSILE_RADIUS;
+  const r2 = missileRadius() ** 2;
   for (const o of villages) {
     if (o.owner !== enemy || (o.x - v.x) ** 2 + (o.y - v.y) ** 2 > r2) continue;
     take(o, -1, enemy !== 0);
@@ -1989,7 +2068,7 @@ function resumeGame() {
   if (s.wonders) wonders = s.wonders;
   if (s.zbuild) zbuild = s.zbuild;
   else (s.dbuild || []).forEach((b, k) => { const c = dinfo[k]?.center; if (c) Object.assign(zbuild[c.zone], b); });
-  factions = s.factions; mil = s.mil; stats = s.stats; history = s.history; logs = s.logs;
+  factions = s.factions; for (const f of factions) { f.tech ||= {}; f.lab ??= null; } mil = s.mil; stats = s.stats; history = s.history; logs = s.logs;
   for (const [b] of BRANCHES) mil.queue[b] ||= [];
   for (const f of factions) { f.units ||= {tank: 0, gunboat: 0, frigate: 0, fighter: 0, bomber: 0, missile: 0, launcher: 0}; f.navalCd ||= 0; f.airCd ||= 0; }
   eliminated = new Set(s.eliminated);
@@ -2442,7 +2521,7 @@ function launchMissile(from, to, color, intercepted) {
   const h = Math.max(70 * px, dist * .5);
   const t = performance.now();
   const cut = intercepted ? .82 : 0;
-  effects.push({k: 'missile', x1, y1, x2, y2, h, color, t, d, cut, big: true, r: MISSILE_RADIUS * cellSize});
+  effects.push({k: 'missile', x1, y1, x2, y2, h, color, t, d, cut, big: true, r: missileRadius() * cellSize});
   effects.push({k: 'ring', x: x1, y: y1, color: '#ffd27a', t, d: 600});
   if (intercepted) {
     const [mx, my] = bez(x1, y1, x2, y2, h, cut);
@@ -3398,7 +3477,7 @@ function updateDistrict() {
     const why = canBuild(z, key);
     btn.disabled = !!why;
     btn.classList.toggle('built', owner === 0);
-    $('bs-' + key).textContent = owner === 0 ? L('Built ✓', 'নির্মিত ✓') : owner > 0 ? L(names[owner] + '’s', names[owner] + '-এর') : why && why !== 'run' && why !== 'hold' ? buildText(why, z, key) : L(BUILDINGS[key].cost + ' gold', BUILDINGS[key].cost + ' সোনা');
+    $('bs-' + key).textContent = owner === 0 ? L('Built ✓', 'নির্মিত ✓') : owner > 0 ? L(names[owner] + '’s', names[owner] + '-এর') : why && why !== 'run' && why !== 'hold' ? buildText(why, z, key) : L(bcost(key) + ' gold', bcost(key) + ' সোনা');
   }
   $('dhint').textContent = zsecured(z, 0) ? L('Choose a building. Each district allows 3 army bases, 3 naval bases and 1 air base; cities, defenses and missile bases fit in every upazila.', 'একটি স্থাপনা বেছে নিন। প্রতি জেলায় ৩টি সেনানিবাস, ৩টি নৌঘাঁটি ও ১টি বিমানঘাঁটি; শহর, প্রতিরক্ষা ও ক্ষেপণাস্ত্র ঘাঁটি প্রতিটি উপজেলায়।')
     : L(`Hold all ${fmt(zi.total)} villages in ${zi.name} to unlock buildings.`, `স্থাপনা খুলতে ${zi.name}-এর ${fmt(zi.total)}টি গ্রামের সবই দখল করুন।`);
@@ -3421,6 +3500,28 @@ function renderDistricts() {
   }).join('');
 }
 
+// ---------- Research panel ----------
+function renderResearch() {
+  if (!factions) return;
+  const f = factions[0];
+  $('labsum').textContent = L(`${Object.keys(f.tech).length}/${Object.keys(TECHS).length} done`, `${N(Object.keys(f.tech).length)}/${N(Object.keys(TECHS).length)} সম্পন্ন`);
+  $('techs').innerHTML = Object.entries(TECHS).map(([k, T]) => {
+    const why = researchBlock(k);
+    const now = f.lab?.k === k;
+    const pct = now ? Math.round((1 - f.lab.left / f.lab.total) * 100) : 0;
+    const state = why === 'done' ? L('Done ✓', 'সম্পন্ন ✓')
+      : now ? L(`${pct}% · ${Math.ceil(f.lab.left / TICKS_PER_DAY)} days left`, `${N(pct)}% · ${N(Math.ceil(f.lab.left / TICKS_PER_DAY))} দিন বাকি`)
+      : why === 'need' ? L('Needs ' + TECHS[T.need].en, 'দরকার: ' + TECHS[T.need].bn)
+      : L(`${T.cost} gold · ${T.days} days`, `${N(T.cost)} সোনা · ${N(T.days)} দিন`);
+    const cls = why === 'done' ? ' done' : now ? ' now' : why === 'need' ? ' locked' : '';
+    return `<div class="tech${cls}">
+      <div class="t-body"><b>${techName(k)}</b><p>${L(T.eff[0], T.eff[1])}</p><small>${state}</small>${now ? `<span class="tbar"><i style="width:${pct}%"></i></span>` : ''}</div>
+      ${why === 'done' || now ? '' : `<button class="train" data-tech="${k}" ${why ? 'disabled' : ''}>${L('Research', 'গবেষণা')}</button>`}
+    </div>`;
+  }).join('');
+  document.querySelectorAll('[data-tech]').forEach(b => { b.onclick = () => startResearch(b.dataset.tech); });
+}
+
 // ---------- Side tabs ----------
 let sideTab = store.sideTab || 'orders';
 function setSideTab(t) {
@@ -3432,9 +3533,20 @@ function setSideTab(t) {
   if (t === 'log' && logs) { seenLogs = logs.length; $('badge-log').textContent = ''; }
   if (history) drawSpark();
   if (dinfo.length && factions) renderDistricts();
+  if (t === 'lab') renderResearch();
 }
 let seenLogs = 0;
+let labSig = '';
 function updateBadges() {
+  const lf = factions?.[0];
+  if (lf) {
+    const busy = !!lf.lab;
+    $('badge-lab').textContent = busy ? '' : Object.keys(TECHS).some(k => !researchBlock(k)) ? '!' : '';
+    if (sideTab === 'lab') {
+      const sig = [lf.lab?.k, lf.lab ? Math.round((1 - lf.lab.left / lf.lab.total) * 100) : '', Object.keys(lf.tech).join(), Object.keys(TECHS).map(k => researchBlock(k)).join(), lang].join('|');
+      if (sig !== labSig) { labSig = sig; renderResearch(); }
+    }
+  }
   const q = Object.values(mil.queue).reduce((a, x) => a + x.length, 0);
   $('badge-forces').textContent = q ? N(q) : '';
   const incoming = attacks.some(a => a.target === 0);
