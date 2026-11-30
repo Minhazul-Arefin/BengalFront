@@ -49,6 +49,7 @@ const UNITS = {
   missile: {branch: 'missile', name: 'Missile', cost: 120, time: 8, desc: 'One-shot: turns enemy villages in a wide area neutral and kills 60+ troops'},
   launcher: {branch: 'missile', name: 'Anti-missile', cost: 160, time: 14, desc: 'Each launcher has a 25% chance to shoot down an enemy missile (max 75%)'},
 };
+const MAX_FRONTS = 5;  // your fronts at once, manual and automatic together
 const QUEUE_MAX = 50;  // units waiting per branch (army, navy, air, missiles)
 // Unit icons: game-icons.net (CC BY 3.0) by Skoll, Lorc, Delapouite and Cathelineau.
 const GI = {
@@ -1134,8 +1135,21 @@ const districtEstimate = (k, attacker = 0) => areaEstimate('d', k, attacker);
 const areaName = (kind, id) => kind === 'z' ? L(zinfo[id].name + ' upazila', zinfo[id].name + ' উপজেলা') : L(dinfo[id].name + ' district', dinfo[id].name + ' জেলা');
 
 // Attack `target` (owner id, -1 = neutral). With a focus point the front drives toward it, nearest villages first.
+// Is there room for one more of your fronts? An order joining an existing front always fits;
+// a new manual order bumps the newest automatic front if all slots are full.
+const sameFront = (x, target, district, zone) => zone !== null ? x.zone === zone : district !== null ? x.district === district : x.district == null && x.zone == null && x.target === target;
+function frontRoom(target, district, zone, force = false) {
+  const mine = attacks.filter(x => x.attacker === 0);
+  if (mine.some(x => sameFront(x, target, district, zone)) || mine.length < MAX_FRONTS) return true;
+  const auto = mine.filter(x => x.auto);
+  if (auto.length) { endAttack(auto[auto.length - 1], true); return true; }
+  return force;
+}
+const fullMsg = () => L(`You already have ${MAX_FRONTS} fronts. Recall one (✕ in Orders) or wait for one to finish.`, `আপনার ইতিমধ্যে ${N(MAX_FRONTS)}টি ফ্রন্ট চলছে। আদেশ ট্যাবে ✕ চেপে একটি ফেরান বা শেষ হওয়া পর্যন্ত অপেক্ষা করুন।`);
+
 function launchAttack(attacker, target, troops, from = null, paid = false, focus = null, district = null, zone = null) {
   if (troops < 1 || (target !== null && atPeace(attacker, target))) return null;
+  if (attacker === 0 && !frontRoom(target, district, zone, paid)) return null;
   if (!paid) factions[attacker].troops -= troops;
   if (attacker > 0 && target === 0 && Math.random() < repelChance()) {
     troops = Math.floor(troops / 2);
@@ -1369,7 +1383,8 @@ function autoTick() {
   if (!active() || !owned[0]) return;
   if (dirty) refreshLists();
   const running = attacks.filter(a => a.attacker === 0 && a.auto);
-  const maxFronts = clamp(Math.floor(factions[0].troops / 1500) + 3, 3, 12);
+  const manual = attacks.filter(a => a.attacker === 0 && !a.auto).length;
+  const maxFronts = Math.min(MAX_FRONTS - manual, clamp(Math.floor(factions[0].troops / 1500) + 3, 3, MAX_FRONTS));
   if (running.length >= maxFronts) return;
   const cap = troopCap(standings()[0]);
   const reserve = Math.max(80, cap * .25);
@@ -1416,7 +1431,7 @@ function doAttack(v = selected) {
     $('status').textContent = L(`Send at least ${captureCost(v)} troops — raise the commitment.`, `কমপক্ষে ${captureCost(v)} সৈন্য পাঠাতে হবে — সংখ্যা বাড়ান।`);
     shake(); sound('deny'); return;
   }
-  launchAttack(0, v.owner, troops, null, false, {x: v.x, y: v.y});
+  if (!launchAttack(0, v.owner, troops, null, false, {x: v.x, y: v.y})) { $('status').textContent = fullMsg(); sound('deny'); return; }
   march(0, v);
   ring(v, colors[0], 700);
   floatText(v, '⚔ ' + fmt(troops), '#ffffff');
@@ -1442,6 +1457,7 @@ function doConquer(id = selDistrict, kind = 'd') {
   const troops = Math.min(Math.floor(factions[0].troops * ratio()), Math.max(25, Math.ceil(need * 1.1)));
   if (troops < 20) { $('status').textContent = L('Not enough troops — raise the slider or wait.', 'যথেষ্ট সৈন্য নেই — স্লাইডার বাড়ান বা অপেক্ষা করুন।'); sound('deny'); return; }
   const c = info.center;
+  if (!frontRoom(null, kind === 'd' ? id : null, kind === 'z' ? id : null)) { $('status').textContent = fullMsg(); sound('deny'); return; }
   if (!launchAttack(0, null, troops, null, false, c ? {x: c.x, y: c.y} : null, kind === 'd' ? id : null, kind === 'z' ? id : null)) {
     $('status').textContent = L(`Nothing in ${areaName(kind, id)} touches your land right now.`, `${areaName(kind, id)}-এর কোনো অংশ এখন আপনার এলাকার পাশে নেই।`);
     sound('deny');
@@ -3568,7 +3584,7 @@ function updatePanel() {
 
   $('auto').checked = autoConquer;
   $('autoinfo').textContent = !autoConquer ? L('Off — you choose every target', 'বন্ধ — প্রতিটি লক্ষ্য আপনি বাছবেন')
-    : L(`On — ${attacks.filter(a => a.attacker === 0 && a.auto).length} automatic fronts · keeps ¼ of your troops home`, `চালু — ${attacks.filter(a => a.attacker === 0 && a.auto).length}টি স্বয়ংক্রিয় ফ্রন্ট · ¼ সৈন্য ঘরে থাকে`);
+    : L(`On — ${attacks.filter(a => a.attacker === 0 && a.auto).length} automatic fronts (max ${MAX_FRONTS} in all) · keeps ¼ of your troops home`, `চালু — ${attacks.filter(a => a.attacker === 0 && a.auto).length}টি স্বয়ংক্রিয় ফ্রন্ট · ¼ সৈন্য ঘরে থাকে`);
   const p = Number($('power').value);
   $('percent').textContent = N(p) + '%';
   document.querySelectorAll('.presets button').forEach(b => b.classList.toggle('on', Number(b.dataset.p) === p));
