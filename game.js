@@ -2251,19 +2251,86 @@ function dipButton(o) {
   const f = factions[o];
   if (f.ally) {
     const ready = (f.aidCd || 0) <= ticks, d = Math.ceil(((f.aidCd || 0) - ticks) / TICKS_PER_DAY);
-    return `<span class="ally">🤝 ${L('Ally', 'মিত্র')}</span><button class="dip" data-aid="${o}" ${ready ? '' : 'disabled'}>${ready ? L('Ask for troops', 'সৈন্য চান') : L(`Aid in ${d}d`, `সাহায্য ${d} দিন পরে`)}</button><button class="dip war" data-leave="${o}">${L('Leave', 'ছাড়ুন')}</button>`;
+    return `<span class="ally">🤝 ${L('Ally', 'মিত্র')}</span><button class="dip" data-aid="${o}" ${ready ? '' : 'disabled'}>${ready ? L('Troops', 'সৈন্য চান') : L(`Aid ${d}d`, `সাহায্য ${d} দিন`)}</button><button class="dip war" data-leave="${o}" title="${L('Leave the alliance', 'মিত্রতা ছাড়ুন')}">${L('Leave', 'ছাড়ুন')}</button>`;
   }
   if (atPeace(0, o)) {
     const d = ((f.truceUntil - ticks) / TICKS_PER_DAY).toFixed(1);
-    const allyBtn = (f.allyCd || 0) > ticks ? '' : `<button class="dip" data-ally="${o}" ${factions[0].gold < ALLY_COST ? 'disabled' : ''}>${L('Offer alliance · 150g', 'মিত্রতা · ১৫০ সোনা')}</button>`;
-    return `<span class="peace">🕊 ${L(d + 'd', d + ' দিন')}</span>${allyBtn}<button class="dip war" data-war="${o}">${L('Declare war', 'যুদ্ধ ঘোষণা')}</button>`;
+    const allyBtn = (f.allyCd || 0) > ticks ? '' : `<button class="dip" data-ally="${o}" ${factions[0].gold < ALLY_COST ? 'disabled' : ''} title="${L('Offer an alliance for 150 gold', '১৫০ সোনায় মিত্রতার প্রস্তাব')}">${L('Ally 150g', 'মিত্রতা ১৫০')}</button>`;
+    return `<span class="peace">🕊 ${L(d + 'd', d + ' দিন')}</span>${allyBtn}<button class="dip war" data-war="${o}" title="${L('Declare war', 'যুদ্ধ ঘোষণা')}">${L('War', 'যুদ্ধ')}</button>`;
   }
   const tc = tributeCost(o);
-  const tribute = `<button class="dip" data-tribute="${o}" ${factions[0].gold < tc ? 'disabled' : ''} title="${L('Guaranteed 10-day truce', 'নিশ্চিত ১০ দিনের যুদ্ধবিরতি')}">${L('Tribute · ' + fmt(tc) + 'g', 'কর · ' + fmt(tc) + ' সোনা')}</button>`;
-  const call = factions.some((x, i) => i && x.ally && owned[i] && (x.callCd || 0) <= ticks) ? `<button class="dip" data-call="${o}">${L('Allies: attack', 'মিত্ররা আক্রমণ করুক')}</button>` : '';
-  if ((f.truceCd || 0) > ticks) { const d = Math.ceil((f.truceCd - ticks) / TICKS_PER_DAY); return `<span class="refused">${L(`Talks closed ${d}d`, `আলোচনা বন্ধ ${d} দিন`)}</span>${tribute}${call}`; }
-  return `<button class="dip" data-truce="${o}" ${factions[0].gold < 50 ? 'disabled' : ''}>${L('Offer truce · 50g', 'যুদ্ধবিরতি · ৫০ সোনা')}</button>${tribute}${call}`;
+  const tribute = `<button class="dip" data-tribute="${o}" ${factions[0].gold < tc ? 'disabled' : ''} title="${L('Pay tribute: a guaranteed 10-day truce', 'কর দিন: নিশ্চিত ১০ দিনের যুদ্ধবিরতি')}">${L('Tribute ' + fmt(tc) + 'g', 'কর ' + fmt(tc))}</button>`;
+  const call = factions.some((x, i) => i && x.ally && owned[i] && (x.callCd || 0) <= ticks) ? `<button class="dip" data-call="${o}" title="${L('Ask your allies to attack this rival', 'মিত্রদের এই প্রতিপক্ষে আক্রমণ করতে বলুন')}">${L('⚔ Allies', '⚔ মিত্র')}</button>` : '';
+  if ((f.truceCd || 0) > ticks) { const d = Math.ceil((f.truceCd - ticks) / TICKS_PER_DAY); return `<span class="refused">${L(`Closed ${d}d`, `বন্ধ ${d} দিন`)}</span>${tribute}${call}`; }
+  return `<button class="dip" data-truce="${o}" ${factions[0].gold < 50 ? 'disabled' : ''} title="${L('Offer a 10-day truce for 50 gold (may be refused)', '৫০ সোনায় ১০ দিনের যুদ্ধবিরতি প্রস্তাব (প্রত্যাখ্যান হতে পারে)')}">${L('Truce 50g', 'বিরতি ৫০')}</button>${tribute}${call}`;
 }
+
+// ---------- Rules page ----------
+const RULES = [
+  ['🎯', ['Goal', 'লক্ষ্য'], [
+    ['Click any village to plant your banner, or start a <b>scenario</b>.', 'যেকোনো গ্রামে ক্লিক করে পতাকা গাড়ুন, অথবা একটি <b>দৃশ্যপট</b> শুরু করুন।'],
+    ['<b>Win:</b> hold 75% of the map, or remove every rival (allies win with you).', '<b>জয়:</b> মানচিত্রের ৭৫% দখল, অথবা সব প্রতিপক্ষ নির্মূল (মিত্ররা আপনার সঙ্গে জেতে)।'],
+    ['After winning: <b>Keep playing</b> to take everything, or <b>Free play</b> to keep building.', 'জয়ের পর: সব দখলে <b>খেলা চালান</b>, অথবা নির্মাণ চালাতে <b>মুক্ত খেলা</b>।'],
+    ['You lose when your last village falls, or a scenario’s time runs out.', 'শেষ গ্রাম হাতছাড়া হলে বা দৃশ্যপটের সময় ফুরালে পরাজয়।']]],
+  ['⚔', ['Attacking', 'আক্রমণ'], [
+    ['Click land next to your border, then <b>Attack</b> (C): the slider sets how many troops go.', 'সীমান্তের পাশের এলাকায় ক্লিক করে <b>আক্রমণ</b> (C): স্লাইডারে সৈন্যসংখ্যা ঠিক করুন।'],
+    ['<b>Double-click</b> or <b>D</b> takes a whole upazila; <b>Shift+D</b> a whole district.', '<b>ডাবল-ক্লিক</b> বা <b>D</b> চাপলে পুরো উপজেলা; <b>Shift+D</b> পুরো জেলা।'],
+    ['At most <b>5 fronts</b> at once. Recall one with ✕ in Orders.', 'একসঙ্গে সর্বোচ্চ <b>৫টি ফ্রন্ট</b>। আদেশ ট্যাবে ✕ চেপে ফেরান।'],
+    ['<b>Auto-conquer:</b> on in Easy, optional in Normal, none in Hard.', '<b>স্বয়ংক্রিয় দখল:</b> সহজে চালু, সাধারণে ঐচ্ছিক, কঠিনে নেই।'],
+    ['Rival land costs more than neutral; defenses, cities and wonders add more.', 'নিরপেক্ষের চেয়ে প্রতিপক্ষের জমিতে বেশি সৈন্য লাগে; প্রতিরক্ষা, শহর ও বিস্ময়ে আরও বেশি।']]],
+  ['🏙', ['Building', 'নির্মাণ'], [
+    ['Take <b>every village</b> of an upazila, then use the <b>Build</b> tab.', 'কোনো উপজেলার <b>সব গ্রাম</b> দখল করে <b>নির্মাণ</b> ট্যাব খুলুন।'],
+    ['<b>City</b>: more troops and growth. <b>Defense</b>: harder to capture, stops missiles and storms.', '<b>শহর</b>: বেশি সৈন্য ও বৃদ্ধি। <b>প্রতিরক্ষা</b>: দখল কঠিন, ক্ষেপণাস্ত্র ও ঝড় ঠেকায়।'],
+    ['Per district: 3 army bases, 3 naval bases (river/coast), 1 air base. Missile bases anywhere.', 'প্রতি জেলায়: ৩টি সেনানিবাস, ৩টি নৌঘাঁটি (নদী/উপকূল), ১টি বিমানঘাঁটি। ক্ষেপণাস্ত্র ঘাঁটি যেকোনো উপজেলায়।'],
+    ['Hold a whole district to raise its <b>wonder</b> (300 gold); it pays while you hold over half.', 'পুরো জেলা দখলে তার <b>বিস্ময়</b> গড়ুন (৩০০ সোনা); অর্ধেকের বেশি দখলে থাকলে সুবিধা।'],
+    ['Buildings fall if you drop below half of their upazila.', 'উপজেলার অর্ধেকের নিচে নামলে স্থাপনা হাতছাড়া হয়।']]],
+  ['🚀', ['Forces & strikes', 'বাহিনী ও হামলা'], [
+    ['Train units in <b>Forces</b> (up to 50 queued per branch).', '<b>বাহিনী</b> ট্যাবে ইউনিট প্রশিক্ষণ (প্রতি শাখায় ৫০টি পর্যন্ত)।'],
+    ['<b>Tanks</b> make attacks cheaper; <b>fighters</b> blunt enemy attacks; <b>frigates</b> guard the coast.', '<b>ট্যাংক</b> আক্রমণ সস্তা করে; <b>যুদ্ধবিমান</b> শত্রুর আক্রমণ কমায়; <b>ফ্রিগেট</b> উপকূল রক্ষা করে।'],
+    ['<b>Gunboat</b> → naval landing (L) on any river or coast village.', '<b>গানবোট</b> → যেকোনো নদী/উপকূলের গ্রামে নৌ-অবতরণ (L)।'],
+    ['<b>Bomber</b> → airstrike (A). <b>Missile</b> → turns a circle of enemy land neutral (R).', '<b>বোমারু</b> → বিমান হামলা (A)। <b>ক্ষেপণাস্ত্র</b> → শত্রুর একটি বৃত্ত নিরপেক্ষ করে (R)।'],
+    ['Press a strike, then <b>click the target</b>. Esc cancels.', 'হামলার বোতাম চেপে <b>লক্ষ্যে ক্লিক</b> করুন। Esc চাপলে বাতিল।']]],
+  ['💰', ['Gold & research', 'সোনা ও গবেষণা'], [
+    ['Gold comes from villages, district resources (hold over half) and wonders.', 'সোনা আসে গ্রাম, জেলার সম্পদ (অর্ধেকের বেশি দখলে) ও বিস্ময় থেকে।'],
+    ['<b>Research</b>: one project at a time; each gives a permanent bonus.', '<b>গবেষণা</b>: একবারে একটি প্রকল্প; প্রতিটি স্থায়ী সুবিধা দেয়।'],
+    ['Random events: hilsa catch, jute boom, volunteers, cholera.', 'আকস্মিক ঘটনা: ইলিশ, পাটের সুদিন, স্বেচ্ছাসেবক, কলেরা।']]],
+  ['🌦', ['Seasons & storms', 'ঋতু ও ঝড়'], [
+    ['Six seasons of 10 days. <b>Monsoon</b>: river/coast attacks +25%. <b>Winter</b>: all attacks −10%.', 'ছয় ঋতু, প্রতিটি ১০ দিন। <b>বর্ষা</b>: নদী/উপকূলে আক্রমণ +২৫%। <b>শীত</b>: সব আক্রমণ −১০%।'],
+    ['Pohela Boishakh: +25% growth. Aman harvest: gold for all.', 'পহেলা বৈশাখ: +২৫% বৃদ্ধি। আমন ধান: সবার সোনা।'],
+    ['Floods and cyclones come with 2 days’ warning; they kill troops and can turn villages <b>unclaimed</b>.', 'বন্যা ও ঘূর্ণিঝড়ের ২ দিন আগে সতর্কতা; সৈন্য মরে, গ্রাম <b>জনশূন্য</b> হতে পারে।'],
+    ['Protect with a <b>Defense</b>, or research <b>Embankments</b> (floods) and <b>Cyclone shelters</b>.', 'রক্ষা পেতে <b>প্রতিরক্ষা</b> গড়ুন, বা <b>বাঁধ</b> (বন্যা) ও <b>ঘূর্ণিঝড় আশ্রয়কেন্দ্র</b> গবেষণা করুন।'],
+    ['Hit villages cost half to capture for 3 days.', 'আক্রান্ত গ্রাম ৩ দিন অর্ধেক সৈন্যে দখল করা যায়।']]],
+  ['🤝', ['Diplomacy', 'কূটনীতি'], [
+    ['In <b>Ranks</b>: offer a truce (50 gold, may fail) or pay <b>tribute</b> (sure peace).', '<b>র‍্যাংক</b> ট্যাবে: যুদ্ধবিরতি প্রস্তাব (৫০ সোনা, ব্যর্থ হতে পারে) বা <b>কর</b> দিন (নিশ্চিত শান্তি)।'],
+    ['During a truce, offer an <b>alliance</b> (150): allies fight with you and send troops.', 'যুদ্ধবিরতির সময় <b>মিত্রতা</b> (১৫০): মিত্ররা একসঙ্গে লড়ে ও সৈন্য পাঠায়।'],
+    ['<b>Allies: attack</b> sends your allies at one rival. Buy upazilas from rivals at peace.', '<b>মিত্ররা আক্রমণ করুক</b> চাপলে মিত্ররা এক প্রতিপক্ষে চড়াও হয়। শান্তিতে থাকা প্রতিপক্ষের উপজেলা কেনা যায়।'],
+    ['Rivals: ⚔ Warlord, 💰 Merchant, 🛡 Turtle, 🚀 Striker. Breaking deals costs trust.', 'প্রতিপক্ষ: ⚔ যুদ্ধবাজ, 💰 বণিক, 🛡 রক্ষণশীল, 🚀 ঝটিকা। চুক্তি ভাঙলে বিশ্বাস কমে।']]],
+  ['⌨', ['Keys', 'কী-বোর্ড'], [
+    ['<kbd>Space</kbd> pause · <kbd>S</kbd> speed · <kbd>Esc</kbd> cancel', '<kbd>Space</kbd> বিরতি · <kbd>S</kbd> গতি · <kbd>Esc</kbd> বাতিল'],
+    ['<kbd>D</kbd> upazila · <kbd>Shift+D</kbd> district · <kbd>C</kbd> attack', '<kbd>D</kbd> উপজেলা · <kbd>Shift+D</kbd> জেলা · <kbd>C</kbd> আক্রমণ'],
+    ['<kbd>L</kbd> landing · <kbd>A</kbd> airstrike · <kbd>R</kbd> missile', '<kbd>L</kbd> অবতরণ · <kbd>A</kbd> বিমান · <kbd>R</kbd> ক্ষেপণাস্ত্র'],
+    ['<kbd>1–4</kbd> troop share · <kbd>+ −</kbd> zoom · <kbd>0</kbd> whole map', '<kbd>1–4</kbd> সৈন্যের ভাগ · <kbd>+ −</kbd> জুম · <kbd>0</kbd> পুরো মানচিত্র'],
+    ['<kbd>H</kbd> rules · <kbd>M</kbd> sound · drag to move the map', '<kbd>H</kbd> নিয়ম · <kbd>M</kbd> শব্দ · টেনে মানচিত্র সরান']]],
+];
+let rulesWasPaused = false;
+function openRules() {
+  const bn = lang === 'bn';
+  $('rulesbody').innerHTML = RULES.map(([icon, title, items]) => `<section class="rule"><h3>${icon} ${title[bn ? 1 : 0]}</h3><ul>${items.map(i => `<li>${bn ? bnNum(i[1]) : i[0]}</li>`).join('')}</ul></section>`).join('');
+  if ($('rules').hidden) { rulesWasPaused = paused; if (started && !over) paused = true; }
+  $('rules').hidden = false;
+  updatePanel();
+}
+function closeRules() {
+  if ($('rules').hidden) return;
+  $('rules').hidden = true;
+  if (started && !over) paused = rulesWasPaused;
+  updatePanel();
+}
+$('closerules').onclick = closeRules;
+$('openrules').onclick = openRules;
+$('openach').onclick = () => { renderAch(); $('achov').hidden = false; };
+$('closeach').onclick = () => { $('achov').hidden = true; };
+for (const id of ['rules', 'achov']) $(id).addEventListener('pointerdown', e => { if (e.target === $(id)) id === 'rules' ? closeRules() : ($('achov').hidden = true); });
 
 // ---------- Achievements ----------
 const ACH = {
@@ -2312,8 +2379,8 @@ function renderAch() {
 const TIPS = [
   ['start', () => started && owned[0] > 0, ['Your banner is planted', 'Double-click land next to your border to take a whole upazila. Auto-conquer in the Orders tab can expand for you too.'],
     ['আপনার পতাকা উড়ছে', 'সীমান্তের পাশের এলাকায় ডাবল-ক্লিক করলে পুরো উপজেলা দখলের আদেশ যাবে। আদেশ ট্যাবের স্বয়ংক্রিয় দখলও আপনার হয়ে এলাকা বাড়াতে পারে।']],
-  ['zone', () => zinfo.some((_, z) => zsecured(z, 0)), ['An upazila is yours', 'Click inside it: the Orders tab shows its buildings. A City adds troops; bases unlock tanks, ships, planes and missiles.'],
-    ['একটি উপজেলা আপনার', 'এর ভেতরে ক্লিক করুন: আদেশ ট্যাবে স্থাপনা দেখাবে। শহর সৈন্য বাড়ায়; ঘাঁটি থেকে ট্যাংক, জাহাজ, বিমান ও ক্ষেপণাস্ত্র আসে।']],
+  ['zone', () => zinfo.some((_, z) => zsecured(z, 0)), ['An upazila is yours', 'Click inside it and open the Build tab to put up buildings. A City adds troops; bases unlock tanks, ships, planes and missiles.'],
+    ['একটি উপজেলা আপনার', 'এর ভেতরে ক্লিক করে নির্মাণ ট্যাবে স্থাপনা গড়ুন। শহর সৈন্য বাড়ায়; ঘাঁটি থেকে ট্যাংক, জাহাজ, বিমান ও ক্ষেপণাস্ত্র আসে।']],
   ['research', () => factions[0].gold >= 150 && !factions[0].lab && !Object.keys(factions[0].tech).length, ['Spend your gold', 'The Research tab gives permanent bonuses. Irrigation or Jute trade are good first picks.'],
     ['সোনা কাজে লাগান', 'গবেষণা ট্যাব স্থায়ী সুবিধা দেয়। শুরুতে সেচব্যবস্থা বা পাট বাণিজ্য ভালো।']],
   ['attacked', () => attacks.some(a => a.target === 0 && a.attacker > 0), ['You’re under attack', 'Red rows in Orders are enemy fronts. Build a Defense, or open Ranks to offer a truce or pay tribute.'],
@@ -3734,8 +3801,9 @@ function updatePanel() {
       <span>⟳ ${L(`Auto-conquer · ${autoAtt.length} fronts`, `স্বয়ংক্রিয় দখল · ${autoAtt.length}টি ফ্রন্ট`)}</span><b>${fmt(autoAtt.reduce((t, a) => t + a.troops, 0))}</b><small>+${fmt(autoAtt.reduce((t, a) => t + a.taken, 0))}</small><span></span></div>` : '')
     + mineAtt.map((a, i) => a.auto ? '' : `<div class="front"><i class="dot" style="background:${a.district != null ? '#fff0aa' : a.target < 0 ? '#aebf93' : colors[a.target]}"></i>
       <span>→ ${esc(a.zone != null ? zinfo[a.zone].name : a.district != null ? dinfo[a.district].name : ownerName(a.target))}</span><b>${fmt(a.troops)}</b><small>+${fmt(a.taken)}</small><button data-recall="${i}" title="${L('Recall troops', 'সৈন্য ফেরান')}">✕</button></div>`).join('')
-    + incoming.map(a => `<div class="front bad"><i class="dot" style="background:${colors[a.attacker]}"></i>
-      <span>← ${names[a.attacker]}</span><b>${fmt(a.troops)}</b><small>−${fmt(a.taken)}</small></div>`).join('');
+    + incoming.slice(0, 4).map(a => `<div class="front bad"><i class="dot" style="background:${colors[a.attacker]}"></i>
+      <span>← ${names[a.attacker]}</span><b>${fmt(a.troops)}</b><small>−${fmt(a.taken)}</small></div>`).join('')
+    + (incoming.length > 4 ? `<div class="front bad more">${L(`+${incoming.length - 4} more enemy fronts`, `আরও ${N(incoming.length - 4)}টি শত্রু ফ্রন্ট`)}</div>` : '');
 
   const card = $('vcard');
   if (!selected) {
@@ -3853,7 +3921,7 @@ function buildDistrictUI() {
     selDistrict = k;
     selZone = dinfo[k].center ? dinfo[k].center.zone : -1;
     if (dinfo[k].center) { selected = dinfo[k].center; zoomToVillage(selected, clamp(Math.sqrt(dinfo.length * 4), 2, 8)); }
-    setSideTab('orders');
+    setSideTab('build');
     updatePanel();
   });
 }
@@ -3861,8 +3929,9 @@ function buildDistrictUI() {
 function updateDistrict() {
   if (selected) selDistrict = selected.district;
   const card = $('dcard');
-  if (selDistrict < 0 || !dinfo[selDistrict]) { card.hidden = true; return; }
+  if (selDistrict < 0 || !dinfo[selDistrict]) { card.hidden = true; $('buildempty').hidden = false; return; }
   card.hidden = false;
+  $('buildempty').hidden = true;
   const k = selDistrict, di = dinfo[k];
   const pct = share(k, 0) * 100;
   $('dname').textContent = L(di.name + ' district', di.name + ' জেলা');
@@ -3930,16 +3999,28 @@ function updateDistrict() {
       : why === 'cd' ? L(`${names[seller]} just sold land; ask again later`, `${names[seller]} সম্প্রতি জমি বেচেছে; পরে চেষ্টা করুন`)
       : L(`💰 Buy ${names[seller]}’s part of ${zi.name} · ${fmt(price)} gold`, `💰 ${zi.name}-এ ${names[seller]}-এর অংশ কিনুন · ${fmt(price)} সোনা`);
   }
-  $('dhint').textContent = zsecured(z, 0) ? L('Choose a building. Each district allows 3 army bases, 3 naval bases and 1 air base; cities, defenses and missile bases fit in every upazila.', 'একটি স্থাপনা বেছে নিন। প্রতি জেলায় ৩টি সেনানিবাস, ৩টি নৌঘাঁটি ও ১টি বিমানঘাঁটি; শহর, প্রতিরক্ষা ও ক্ষেপণাস্ত্র ঘাঁটি প্রতিটি উপজেলায়।')
+  $('dhint').textContent = zsecured(z, 0) ? L('Per district: 3 army bases, 3 naval bases, 1 air base.', 'প্রতি জেলায়: ৩টি সেনানিবাস, ৩টি নৌঘাঁটি, ১টি বিমানঘাঁটি।')
     : L(`Hold all ${fmt(zi.total)} villages in ${zi.name} to unlock buildings.`, `স্থাপনা খুলতে ${zi.name}-এর ${fmt(zi.total)}টি গ্রামের সবই দখল করুন।`);
 }
 
+let dPage = 0;
+// As many district rows as fit in the panel (no scrolling).
+function dPerPage() {
+  const list = $('dlist'), panel = list.closest('.panel');
+  const room = panel.clientHeight - (list.offsetTop - panel.offsetTop) - 52;
+  return Math.max(5, Math.floor(room / 27));
+}
+$('dpager').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (b) { dPage += Number(b.dataset.pg); renderDistricts(); } });
 function renderDistricts() {
   if (sideTab !== 'districts') return;
   const rows = dinfo.map((di, k) => ({di, k, s: share(k, 0)})).sort((a, b) => b.s - a.s || a.di.name.localeCompare(b.di.name));
   const done = rows.filter(r => secured(r.k, 0)).length;
   $('dcount').textContent = L(`${done} of ${dinfo.length} secured`, `${dinfo.length}টির মধ্যে ${done}টি দখলে`);
-  $('dlist').innerHTML = rows.map(({di, k, s}) => {
+  const per = dPerPage();
+  const pages = Math.max(1, Math.ceil(rows.length / per));
+  dPage = clamp(dPage, 0, pages - 1);
+  $('dpager').innerHTML = pages > 1 ? `<button data-pg="-1" ${dPage ? '' : 'disabled'}>◀</button><span>${L(`Page ${dPage + 1} of ${pages}`, `পাতা ${N(dPage + 1)} / ${N(pages)}`)}</span><button data-pg="1" ${dPage < pages - 1 ? '' : 'disabled'}>▶</button>` : '';
+  $('dlist').innerHTML = rows.slice(dPage * per, dPage * per + per).map(({di, k, s}) => {
     let lead = -1, best = 0;
     for (let o = 0; o < names.length; o++) { const n = distOwn[k * names.length + o]; if (n > best) { best = n; lead = o; } }
     const icons = di.zones.flatMap(z => Object.entries(zbuild[z])).map(([key, o]) => `<span style="color:${colors[o]}">${bIcon(key)}</span>`).join('');
@@ -3960,17 +4041,19 @@ function renderResearch() {
     const why = researchBlock(k);
     const now = f.lab?.k === k;
     const pct = now ? Math.round((1 - f.lab.left / f.lab.total) * 100) : 0;
-    const state = why === 'done' ? L('Done ✓', 'সম্পন্ন ✓')
-      : now ? L(`${pct}% · ${Math.ceil(f.lab.left / TICKS_PER_DAY)} days left`, `${N(pct)}% · ${N(Math.ceil(f.lab.left / TICKS_PER_DAY))} দিন বাকি`)
-      : why === 'need' ? L('Needs ' + TECHS[T.need].en, 'দরকার: ' + TECHS[T.need].bn)
-      : L(`${T.cost} gold · ${T.days} days`, `${N(T.cost)} সোনা · ${N(T.days)} দিন`);
+    // Two lines: name + short state, then the effect (prerequisite first when locked)
+    const state = why === 'done' ? '✓'
+      : now ? L(`${pct}% · ${Math.ceil(f.lab.left / TICKS_PER_DAY)}d`, `${N(pct)}% · ${N(Math.ceil(f.lab.left / TICKS_PER_DAY))} দিন`)
+      : why === 'need' ? '🔒'
+      : L(`${T.cost}g · ${T.days}d`, `${N(T.cost)} · ${N(T.days)} দিন`);
     const cls = why === 'done' ? ' done' : now ? ' now' : why === 'need' ? ' locked' : '';
-    return `<div class="tech${cls}">
-      <div class="t-body"><b>${techName(k)}</b><p>${L(T.eff[0], T.eff[1])}</p><small>${state}</small>${now ? `<span class="tbar"><i style="width:${pct}%"></i></span>` : ''}</div>
-      ${why === 'done' || now ? '' : `<button class="train" data-tech="${k}" ${why ? 'disabled' : ''}>${L('Research', 'গবেষণা')}</button>`}
+    const eff = (why === 'need' ? L('Needs ' + TECHS[T.need].en + ' · ', 'দরকার: ' + TECHS[T.need].bn + ' · ') : '') + L(T.eff[0], T.eff[1]);
+    return `<div class="tech${cls}${why ? '' : ' ready'}" data-tech="${why ? '' : k}" title="${esc(techName(k) + ': ' + eff + (why === 'done' || now ? '' : ' · ' + L(`${T.cost} gold, ${T.days} days`, `${N(T.cost)} সোনা, ${N(T.days)} দিন`)))}">
+      <div class="t-top"><b>${techName(k)}</b><small>${state}</small></div><p>${eff}</p>
+      ${now ? `<span class="tbar"><i style="width:${pct}%"></i></span>` : ''}
     </div>`;
   }).join('');
-  document.querySelectorAll('[data-tech]').forEach(b => { b.onclick = () => startResearch(b.dataset.tech); });
+  document.querySelectorAll('[data-tech]').forEach(b => { b.onclick = () => b.dataset.tech ? startResearch(b.dataset.tech) : sound('deny'); });
 }
 
 // ---------- Side tabs ----------
@@ -4028,7 +4111,7 @@ function hideTip() { tip.hidden = true; }
 // ---------- Input ----------
 const pointers = new Map();
 let drag = null, pinch = null;
-const overlayOpen = () => !$('intro').hidden || !$('end').hidden;
+const overlayOpen = () => !$('intro').hidden || !$('end').hidden || !$('rules').hidden || !$('achov').hidden;
 
 function clickAt(x, y) {
   if (overlayOpen()) return;
@@ -4050,7 +4133,7 @@ function clickAt(x, y) {
   }
   lastClick = {v, t: now};
   selected = v;
-  if (sideTab !== 'orders') setSideTab('orders');
+  if (sideTab !== 'orders' && sideTab !== 'build') setSideTab('orders');
   if (!started) { if (scen()) { closeIntro(); startScenario(); return; } start(v); }
   else sound('click');
   updatePanel();
@@ -4198,13 +4281,7 @@ $('continue').onclick = () => { $('continue').disabled = true; setTimeout(() => 
 setInterval(saveGame, 15000);
 addEventListener('pagehide', saveGame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
-$('help').onclick = () => {
-  if (!$('intro').hidden) return closeIntro();
-  helpWasPaused = paused;
-  if (started && !over) paused = true;
-  openIntro(started);
-  updatePanel();
-};
+$('help').onclick = () => { $('rules').hidden ? openRules() : closeRules(); };
 
 function renderMaps() {
   $('maps').innerHTML = MAPS.map(m => `<button data-m="${m.id}"><b>${m.div < 0 ? mapTitle(m) : divName(m.div)}</b><small>${L(fmt(m.target) + ' villages', fmt(m.target) + 'টি গ্রাম')}</small></button>`).join('');
@@ -4256,6 +4333,8 @@ function setLang(next) {
   if (currentMap) mapTexts();
   $('speed').textContent = N(speed || 1) + '×';
   if (!$('intro').hidden) { $('go').textContent = goText($('intro').dataset.help); updateContinue(); renderScens(); renderAch(); }
+  if (!$('rules').hidden) openRules();
+  if (!$('achov').hidden) renderAch();
   if (!started) $('status').textContent = L('Choose a starting village on the map.', 'মানচিত্রে একটি শুরুর গ্রাম বেছে নিন।');
   else $('status').textContent = '';
   logDirty = dirty = true;
@@ -4283,7 +4362,9 @@ document.addEventListener('keydown', e => {
   const key = e.key.toLowerCase();
   if (key === 'escape') {
     if (aim) { setAim(null); $('status').textContent = ''; updatePanel(); return; }
-    if (!$('intro').hidden && (started || $('intro').dataset.help)) closeIntro();
+    if (!$('rules').hidden) closeRules();
+    else if (!$('achov').hidden) $('achov').hidden = true;
+    else if (!$('intro').hidden && (started || $('intro').dataset.help)) closeIntro();
     else if (!$('end').hidden) $('end').hidden = true;
     else { selected = null; selDistrict = selZone = -1; updatePanel(); }
     return;

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
   <header class="masthead">
@@ -72,17 +72,12 @@
         <div class="coachbtns"><button id="coachok" class="primary" data-bn="বুঝেছি">Got it</button><button id="coachoff" class="quiet" data-bn="টিপস বন্ধ">Hide tips</button></div>
       </div>
       <div id="banner" class="banner" aria-live="assertive"></div>
+      <p id="status" class="mapstatus" role="status"></p>
 
       <div class="overlay" id="intro">
         <div class="card">
           <span class="kicker" data-bn="বদ্বীপের যুদ্ধ">A war for the delta</span>
           <h2 data-bn="বঙ্গ<span>ফ্রন্ট</span>">Bengal<span>Front</span></h2>
-          <ol class="howto">
-            <li data-bn="<span><b>পতাকা গাড়ুন।</b> শুরু করতে যেকোনো গ্রামে ক্লিক করুন। ছয়টি প্রতিপক্ষ অন্য জায়গায় শুরু করবে।</span>"><span><b>Plant your banner.</b> Click any village to start. Six rivals spawn elsewhere.</span></li>
-            <li data-bn="<span><b>ফ্রন্ট এগিয়ে নিন।</b> পাশের নিরপেক্ষ এলাকা বা প্রতিপক্ষে ক্লিক করে আক্রমণ দিন। সৈন্য শেষ না হওয়া পর্যন্ত আপনার বাহিনী গ্রামের পর গ্রাম দখল করবে।</span>"><span><b>Push the front.</b> Click neutral land or a rival next to you and Attack. Your troops sweep across village after village until they run out.</span></li>
-            <li data-bn="<span><b>উপজেলা দখল করুন।</b> কোনো উপজেলার সব গ্রাম নিলে সেখানে শহর, বিমানঘাঁটি, নৌঘাঁটি, প্রতিরক্ষা বা ক্ষেপণাস্ত্র ঘাঁটি গড়া যাবে, তারপর বিমান, নৌ ও ক্ষেপণাস্ত্র বাহিনী তৈরি করুন। পুরো জেলা দখল করলে তার বিখ্যাত বিস্ময় গড়তে পারবেন।</span>"><span><b>Secure upazilas.</b> Take every village in an upazila to build a City, Air base, Naval base, Defense or Missile base there, then train air, naval and missile forces. Hold a whole district to raise its famous wonder.</span></li>
-            <li data-bn="<span><b>মানচিত্রের ৭৫%</b> দখল করুন, অথবা সব প্রতিপক্ষকে নির্মূল করুন — জয় আপনার।</span>"><span><b>Hold 75%</b> of the map, or wipe out every rival, to win.</span></li>
-          </ol>
           <div class="mapwrap" id="mapwrap">
             <div class="maphead"><span data-bn="মানচিত্র">Map</span><small id="mapinfo"></small></div>
             <div class="maps" id="maps"></div>
@@ -99,18 +94,12 @@
               <button data-d="hard" data-bn="কঠিন">Hard</button>
             </div>
           </div>
-          <details class="achs" id="achwrap">
-            <summary><span data-bn="🏆 অর্জন">🏆 Achievements</span> <b id="achcount"></b></summary>
-            <p class="lifestats" id="lifestats"></p>
-            <div class="achlist" id="achlist"></div>
-          </details>
+          <div class="introlinks">
+            <button id="openrules" class="quiet" data-bn="📖 নিয়মকানুন">📖 Rules &amp; how to play</button>
+            <button id="openach" class="quiet"><span data-bn="🏆 অর্জন">🏆 Achievements</span> <b id="achcount"></b></button>
+          </div>
           <button id="continue" class="big cont" hidden>Continue campaign</button>
           <button id="go" class="primary big">Choose your start →</button>
-          <p class="keys" data-bn="<span><kbd>Space</kbd> বিরতি</span><span><kbd>D</kbd> / ডাবল-ক্লিক উপজেলা দখল</span><span><kbd>Shift+D</kbd> পুরো জেলা</span><span><kbd>C</kbd> ক্লিকের দিকে আক্রমণ</span><span><kbd>L</kbd> নৌ-অবতরণ</span><span><kbd>A</kbd> বিমান হামলা</span><span><kbd>R</kbd> ক্ষেপণাস্ত্র</span><span><kbd>1–4</kbd> সৈন্যের ভাগ</span><span><kbd>Scroll</kbd> / <kbd>+ −</kbd> জুম</span><span><kbd>Drag</kbd> সরান</span>">
-            <span><kbd>Space</kbd> pause</span><span><kbd>D</kbd> / double-click conquer upazila</span><span><kbd>Shift+D</kbd> whole district</span><span><kbd>C</kbd> push toward click</span>
-            <span><kbd>L</kbd> landing</span><span><kbd>A</kbd> airstrike</span><span><kbd>R</kbd> missile</span><span><kbd>1–4</kbd> strength</span>
-            <span><kbd>Scroll</kbd> / <kbd>+ −</kbd> zoom</span><span><kbd>Drag</kbd> pan</span>
-          </p>
         </div>
       </div>
 
@@ -149,6 +138,7 @@
 
       <nav class="sidetabs" id="sidetabs" role="tablist" aria-label="Sidebar">
         <button data-t="orders" role="tab" data-bn="আদেশ<i id=&quot;badge-orders&quot;></i>">Orders<i id="badge-orders"></i></button>
+        <button data-t="build" role="tab" data-bn="নির্মাণ">Build</button>
         <button data-t="forces" role="tab" data-bn="বাহিনী<i id=&quot;badge-forces&quot;></i>">Forces<i id="badge-forces"></i></button>
         <button data-t="districts" role="tab" data-bn="জেলা">Districts</button>
         <button data-t="lab" role="tab" data-bn="গবেষণা<i id=&quot;badge-lab&quot;></i>">Research<i id="badge-lab"></i></button>
@@ -157,7 +147,6 @@
       </nav>
 
       <section class="panel orders" data-tab="orders">
-        <div class="section-title"><h2 data-bn="গ্রামের আদেশ">Village orders</h2><span data-bn="Esc চাপলে মুছবে">Esc to clear</span></div>
         <div class="vcard" id="vcard">
           <div class="vc-head"><i class="chip" id="vchip"></i><b id="vname">No village selected</b></div>
           <div class="vc-tags" id="vtags"></div>
@@ -193,25 +182,10 @@
             <span data-bn="ক্ষেপণাস্ত্র হামলা">Missile strike</span><small id="missileinfo">Train a missile</small><kbd>R</kbd>
           </button>
         </div>
-        <details class="howstrike" data-bn="<summary>নৌ-অবতরণ, বিমান হামলা ও ক্ষেপণাস্ত্র কীভাবে কাজ করে?</summary>
-          <ol>
-            <li><b>ঘাঁটি গড়ুন</b> পুরো দখল করা কোনো উপজেলায়: <b>নৌঘাঁটি</b> (নদী বা উপকূল), <b>বিমানঘাঁটি</b> বা <b>ক্ষেপণাস্ত্র ঘাঁটি</b>।</li>
-            <li><b>ইউনিট তৈরি করুন</b> বাহিনী ট্যাবে: <b>গানবোট</b>, <b>বোমারু বিমান</b> বা <b>ক্ষেপণাস্ত্র</b>।</li>
-            <li><b>বোতাম চাপুন</b> (বা <kbd>L</kbd> / <kbd>A</kbd> / <kbd>R</kbd>), তারপর মানচিত্রে <b>লক্ষ্যে ক্লিক করুন</b>। বৃত্তটি আঘাতের এলাকা দেখায়; Esc চাপলে বাতিল।</li>
-          </ol>
-          <p><b>নৌ-অবতরণ:</b> আপনার নয় এমন যেকোনো নদী বা উপকূলের গ্রামে সৈন্য নামে, সীমান্ত থেকে দূরে হলেও, এবং ভেতরে এগোয়।</p>
-          <p><b>বিমান হামলা:</b> বৃত্তের ভেতরের প্রতিপক্ষ গ্রামগুলো সৈন্য হারায় এবং ৩ দিন অর্ধেক খরচে দখল করা যায়। সঙ্গে সঙ্গে আক্রমণ করুন।</p>
-          <p><b>ক্ষেপণাস্ত্র:</b> বৃত্তের ভেতরের সব প্রতিপক্ষ গ্রাম নিরপেক্ষ হয় এবং সেখানে তাদের স্থাপনা ধ্বংস হয়। ক্ষেপণাস্ত্র-প্রতিরোধী বা প্রতিরক্ষা এটি ভূপাতিত করতে পারে।</p>">
-          <summary>How do naval landings, airstrikes and missiles work?</summary>
-          <ol>
-            <li><b>Build the base</b> in an upazila you fully hold: a <b>Naval base</b> (river or coast), an <b>Air base</b>, or a <b>Missile base</b>.</li>
-            <li><b>Train the unit</b> in the Forces tab: a <b>Gunboat</b>, a <b>Bomber</b>, or a <b>Missile</b>.</li>
-            <li><b>Press the button</b> (or <kbd>L</kbd> / <kbd>A</kbd> / <kbd>R</kbd>), then <b>click the target</b> on the map. A circle shows the area hit; Esc cancels.</li>
-          </ol>
-          <p><b>Naval landing:</b> your troops land on any river or coast village that isn't yours, even far from your border, and push inland.</p>
-          <p><b>Airstrike:</b> rival villages in the circle lose troops and cost half to capture for 3 days. Attack right after.</p>
-          <p><b>Missile:</b> every rival village in the circle turns neutral and their buildings there are destroyed. Anti-missiles or a Defense may shoot it down.</p>
-        </details>
+      </section>
+
+      <section class="panel build" data-tab="build">
+        <p class="dnote" id="buildempty" data-bn="আপনার এলাকার কোনো উপজেলায় ক্লিক করুন: এখানে তার স্থাপনা, জেলার বিস্ময় ও কেনাবেচা দেখা যাবে।">Click an upazila on your land: its buildings, the district’s wonder and land deals show here.</p>
         <div class="dcard" id="dcard" hidden>
           <div class="dc-head"><b id="dname">District</b><span id="dshare"></span></div>
           <div class="dmeter"><i id="dbar"></i></div>
@@ -232,13 +206,12 @@
             <p class="dhint" id="dhint"></p>
           </div>
         </div>
-        <p id="status" role="status"></p>
       </section>
 
       <section class="panel districts" data-tab="districts">
         <div class="section-title"><h2 data-bn="জেলাসমূহ">Districts</h2><span id="dcount"></span></div>
-        <p class="dnote" data-bn="জেলার সম্পদ পেতে অর্ধেকের বেশি দখল করুন। স্থাপনা গড়া হয় উপজেলায়: কোনো উপজেলার সব গ্রাম দখল করলে সেখানে নির্মাণ করা যায়। কোনো সারিতে ক্লিক করলে সেখানে যাবে।">Hold over half a district to earn its resource. Buildings go in upazilas: take every village in one to build there. Click a row to jump to it.</p>
         <div id="dlist" class="dlist"></div>
+        <div class="pager" id="dpager"></div>
       </section>
 
       <section class="panel forces" data-tab="forces">
@@ -250,7 +223,6 @@
 
       <section class="panel lab" data-tab="lab">
         <div class="section-title"><h2 data-bn="গবেষণা">Research</h2><span id="labsum"></span></div>
-        <p class="dnote" data-bn="সোনা দিয়ে গবেষণা শুরু করুন; কয়েক দিন পর স্থায়ী সুবিধা পাবেন। একবারে একটি প্রকল্প চলে। প্রতিপক্ষরাও গবেষণা করে।">Spend gold on a project; after a few days you get a permanent bonus. One project at a time. Rivals research too.</p>
         <div id="techs" class="techs"></div>
       </section>
 
@@ -267,7 +239,20 @@
       </section>
     </aside>
   </main>
-  <script src="geo.js?v=27"></script>
-  <script src="game.js?v=27"></script>
+  <div class="overlay full" id="rules" hidden>
+    <div class="card wide">
+      <div class="rhead"><div><span class="kicker" data-bn="কীভাবে খেলবেন">How to play</span><h2 data-bn="নিয়মকানুন">Rules</h2></div><button id="closerules" class="primary" data-bn="বুঝেছি ✓">Got it ✓</button></div>
+      <div class="rulesgrid" id="rulesbody"></div>
+    </div>
+  </div>
+  <div class="overlay full" id="achov" hidden>
+    <div class="card">
+      <div class="rhead"><div><span class="kicker" data-bn="আপনার রেকর্ড">Your record</span><h2 data-bn="অর্জন">Achievements</h2></div><button id="closeach" class="primary" data-bn="বন্ধ">Close</button></div>
+      <p class="lifestats" id="lifestats"></p>
+      <div class="achlist" id="achlist"></div>
+    </div>
+  </div>
+  <script src="geo.js?v=29"></script>
+  <script src="game.js?v=29"></script>
 </body>
 </html>
